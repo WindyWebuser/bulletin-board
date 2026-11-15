@@ -47,7 +47,7 @@ Open http://localhost:8000/frame.html and http://localhost:8000/family.html in t
 - **iPad:** open the frame link in Safari, then **Share → Add to Home Screen**, and launch it from the home screen to get full screen. Tap once to start, which enables the sound and keeps the screen awake.
   - Turn on **Settings → Accessibility → Guided Access** to lock the iPad to the frame app.
   - Set **Settings → Display & Brightness → Auto-Lock → Never**.
-  - To change the frame's name or family code, press and hold the top-right corner for 2 seconds.
+  - To change the frame's name or family code, tap the small ⚙︎ button in the top-right corner.
 
 ## Prototype limits (by design, for now)
 

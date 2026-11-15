@@ -27,6 +27,7 @@
     --sans: "Inter", system-ui, -apple-system, sans-serif;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
   body {
     background: var(--wood);
@@ -114,8 +115,12 @@
   .spinner { width: 54px; height: 54px; border-radius: 50%; border: 6px solid var(--mat-2); border-top-color: var(--accent); animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg) } }
 
-  /* hidden settings hotspot: press and hold top-right corner for 2s */
-  #hotspot { position: fixed; top: 0; right: 0; width: 80px; height: 80px; z-index: 20; }
+  /* small, quiet settings button so the family code can be changed on the frame */
+  #gearBtn { position: absolute; top: 2.5vmin; right: 2.5vmin; z-index: 6; width: 48px; height: 48px; border-radius: 50%;
+    border: 0; font-size: 24px; line-height: 1; background: rgba(255,255,255,.55); color: var(--ink-soft); opacity: .55; }
+  #gearBtn:hover, #gearBtn:active { opacity: 1; }
+  .btn-row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+  .big-btn.plain { background: var(--mat-2); color: var(--ink); }
   .demo-tag { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; font-size: 13px; background: rgba(0,0,0,.55);
     color: #fff; padding: 4px 12px; border-radius: 99px; }
 </style>
@@ -130,8 +135,11 @@
     <p>Use the same family code as the family app.</p>
     <div class="field"><label for="elderName">Who lives here?</label><input id="elderName" placeholder="Grandma" autocomplete="off"></div>
     <div class="field"><label for="familyCode">Family code</label><input id="familyCode" placeholder="e.g. somchai-family" autocomplete="off" autocapitalize="none"></div>
-    <button id="setupSave" class="big-btn primary">Start</button>
-    <p class="note">To change this later, press and hold the top-right corner of the screen.</p>
+    <div class="btn-row">
+      <button id="setupCancel" class="big-btn plain" hidden>Cancel</button>
+      <button id="setupSave" class="big-btn primary">Save</button>
+    </div>
+    <p class="note">You can change this any time with the ⚙︎ button in the top-right corner.</p>
   </section>
 
   <!-- Tap to begin (needed for sound + keep-awake) -->
@@ -194,8 +202,8 @@
   </section>
 
   <button id="shareBtn" hidden><span class="dot"></span><span id="shareLabel">Share my moment</span></button>
+  <button id="gearBtn" aria-label="Frame settings" hidden>⚙︎</button>
 </div>
-<div id="hotspot"></div>
 
 <script type="module">
 import {
@@ -210,13 +218,18 @@ function show(id) {
   if (current === id) return;
   current = id;
   screens.forEach((s) => $(s).classList.toggle("show", s === id));
-  $("shareBtn").hidden = !(id === "clockScreen" || id === "photoScreen");
+  const idle = id === "clockScreen" || id === "photoScreen";
+  $("shareBtn").hidden = !idle;
+  $("gearBtn").hidden = !idle;
 }
 
-// ── settings: URL params win (handy for a bookmark like frame.html?code=abc&name=Grandma)
+// ── settings: a link like frame.html?code=abc&name=Grandma sets them once.
+// The params are then removed from the address bar, so reloading (or a
+// bookmark of the clean URL) never overwrites a code changed in ⚙︎ settings.
 const params = new URLSearchParams(location.search);
 if (params.get("code")) setSetting("frame_code", params.get("code"));
 if (params.get("name")) setSetting("frame_name", params.get("name"));
+if (params.has("code") || params.has("name")) history.replaceState(null, "", location.pathname);
 let code = getSetting("frame_code");
 let elderName = getSetting("frame_name", "Grandma");
 
@@ -234,8 +247,11 @@ $("demoTag").hidden = !IS_DEMO;
 function openSetup() {
   $("elderName").value = elderName;
   $("familyCode").value = code;
+  $("setupCancel").hidden = !store; // first-run setup has nothing to go back to
   show("setupScreen");
 }
+$("gearBtn").onclick = openSetup;
+$("setupCancel").onclick = () => { current = null; show("clockScreen"); rotIndex = 0; rotNextAt = Date.now() + 30000; };
 $("setupSave").onclick = () => {
   const c = $("familyCode").value.trim();
   if (!c) { $("familyCode").focus(); return; }
@@ -243,9 +259,6 @@ $("setupSave").onclick = () => {
   setSetting("frame_name", $("elderName").value.trim() || "Grandma");
   location.href = location.pathname; // reload cleanly
 };
-let holdTimer;
-$("hotspot").addEventListener("pointerdown", () => { holdTimer = setTimeout(openSetup, 2000); });
-["pointerup", "pointerleave", "pointercancel"].forEach((e) => $("hotspot").addEventListener(e, () => clearTimeout(holdTimer)));
 
 // ── Clock ──
 (function buildTicks() {
