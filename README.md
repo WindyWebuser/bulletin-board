@@ -4,7 +4,7 @@ One web app with two views:
 
 | Page | Runs on | What it does |
 |---|---|---|
-| `frame.html` | iPad inside the wooden frame | A full-screen clock until a BeReal arrives, then the photo and the clock side by side (70/30 or 60/40 depending on the photo's orientation) over a gradient tinted from the photo. Corner buttons: **Gallery** (all photos by day, ✓ to choose what's in the slideshow, **Show on frame now**, and how long each photo stays: 10 s to 5 min, or don't change), **clock on/off**, and **Settings** (Light / Dark / Auto theme, six clock colours, name and family code). Has one big **Share my moment** button, which glows when the daily BeReal window opens. |
+| `frame.html` | iPad inside the wooden frame | A full-screen clock until a BeReal arrives, then the photo and the clock side by side (70/30 or 60/40 depending on the photo's orientation) over a gradient tinted from the photo. Corner buttons: **Gallery** (all photos by day, ✓ to choose what's in the slideshow, **Show on frame now**, and how long each photo stays: 10 s to 5 min, or don't change), **clock on/off**, and **Settings** (Light / Dark / Auto theme, six clock colours, name and family code). Has one big **Share my moment** button, which glows when the daily BeReal window opens; it takes a single front-camera photo after a 3-2-1 countdown. |
 | `family.html` | Family members' phones | Daily "⚡ Time to BeReal" window with a countdown. Takes a back photo plus a selfie and sends both to the frame. Shows a feed and a "Grandma checked in ✓" card. |
 
 Both directions work: family posts appear on the frame, and the elder's posts appear in the family feed.

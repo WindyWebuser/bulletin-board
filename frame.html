@@ -185,6 +185,10 @@
   .preview-selfie { position: absolute; top: 4vmin; left: 4vmin; width: 26vmin; aspect-ratio: 3/4; object-fit: cover; border-radius: 18px; border: 4px solid #fff; }
   .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
   .flash.go { animation: flash .5s ease; }
+  .countdown { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; color: #fff;
+    font: 600 min(42vmin, 360px)/1 var(--serif); text-shadow: 0 6px 40px rgba(0,0,0,.55); }
+  .countdown.pop { animation: pop 1s ease-out; }
+  @keyframes pop { 0% { transform: scale(1.4); opacity: 0; } 20% { opacity: 1; } 100% { transform: scale(.9); opacity: .85; } }
   @keyframes flash { 0% { opacity: .9 } 100% { opacity: 0 } }
 
   /* ── Message / setup ── */
@@ -332,8 +336,9 @@
     <video id="video" playsinline muted autoplay></video>
     <img id="previewMain" class="preview-main" alt="" hidden>
     <img id="previewSelfie" class="preview-selfie" alt="" hidden>
+    <div class="countdown" id="countdown" hidden></div>
     <div class="flash" id="flash"></div>
-    <div class="cam-top" id="camTitle">Show your family your moment</div>
+    <div class="cam-top" id="camTitle">Get ready, then tap the button</div>
     <div class="cam-bottom" id="camShoot">
       <button class="big-btn ghost" id="camCancel">Cancel</button>
       <button class="shutter" id="shutter" aria-label="Take photo"></button>
@@ -895,24 +900,36 @@ async function openCamera() {
   $("previewMain").hidden = $("previewSelfie").hidden = true;
   $("video").hidden = false;
   $("camShoot").hidden = false; $("camConfirm").hidden = true;
-  $("camTitle").textContent = "Point the camera at your moment";
+  $("camTitle").textContent = "Get ready, then tap the button";
+  $("shutter").disabled = false; $("camCancel").disabled = false;
   show("cameraScreen");
-  try { await cam.open("environment"); }
+  // The frame sits still on a stand, so it uses the front camera only: one photo, no second shot.
+  try { await cam.open("user"); }
   catch (e) { await message("Camera not available", "Please allow camera access in Settings, then try again.", false, 4000); busy = false; rotNextAt = 0; tick(); }
 }
 $("shareBtn").onclick = openCamera;
 $("camCancel").onclick = () => { cam.stop(); busy = false; rotNextAt = 0; tick(); };
 $("retake").onclick = openCamera;
 
+// Tap → 3, 2, 1 → photo. The countdown gives time to sit back after tapping
+// the screen, so a hand isn't in the picture.
 $("shutter").onclick = async () => {
-  $("shutter").disabled = true;
+  $("shutter").disabled = true; $("camCancel").disabled = true;
+  $("camTitle").textContent = "Smile! 😊";
+  const cd = $("countdown");
+  cd.hidden = false;
+  for (const n of [3, 2, 1]) {
+    cd.textContent = n;
+    cd.classList.remove("pop"); void cd.offsetWidth; cd.classList.add("pop");
+    await sleep(1000);
+  }
+  cd.hidden = true;
   flash();
-  captured = await cam.captureBoth(() => { $("camTitle").textContent = "Now smile! 😊"; });
-  flash();
-  $("shutter").disabled = false;
+  captured = { main: await cam.capture(), selfie: null };
+  cam.stop();
+  $("shutter").disabled = false; $("camCancel").disabled = false;
   $("video").hidden = true;
   $("previewMain").src = URL.createObjectURL(captured.main); $("previewMain").hidden = false;
-  if (captured.selfie) { $("previewSelfie").src = URL.createObjectURL(captured.selfie); $("previewSelfie").hidden = false; }
   $("camTitle").textContent = "Send this to your family?";
   $("camShoot").hidden = true; $("camConfirm").hidden = false;
 };
