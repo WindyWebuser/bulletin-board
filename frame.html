@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
@@ -12,19 +12,46 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <title>Bulletin Board Frame</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+  /* ── Theme tokens. Light is the default; the frame's own Dark / Auto setting flips them. ── */
   :root {
     --wood: #2b1d14;
     --mat: #f6efe3;
     --mat-2: #ece2d0;
+    --panel: #fbf7f0;
+    --line: #e4d9c7;
+    --input-bg: #ffffff;
     --ink: #2e241c;
     --ink-soft: #6f5f50;
-    --accent: #c4673a;
-    --accent-soft: #f3d9c6;
+    --accent: #c4673a;          /* set from the chosen clock colour */
     --ok: #3f7d58;
+    --face: #fffaf2;
+    --face-stroke: #d9c8ae;
+    --hand: #2e241c;
+    --tick-big: #2e241c;
+    --tick-minor: #c9b89d;
+    --chip-bg: rgba(255,255,255,.62);
+    --clock-shadow: rgba(70,45,20,.16);
     --serif: "Fraunces", Georgia, serif;
     --sans: "Inter", system-ui, -apple-system, sans-serif;
+  }
+  :root[data-theme="dark"] {
+    --mat: #1b1612;
+    --mat-2: #2c241e;
+    --panel: #211b17;
+    --line: #3a3029;
+    --input-bg: #2a231d;
+    --ink: #f3ece2;
+    --ink-soft: #b4a698;
+    --ok: #7cc495;
+    --face: #27201a;
+    --face-stroke: #4a3d32;
+    --hand: #f3ece2;
+    --tick-big: #f3ece2;
+    --tick-minor: #5a4c40;
+    --chip-bg: rgba(255,255,255,.13);
+    --clock-shadow: rgba(0,0,0,.45);
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   [hidden] { display: none !important; }
@@ -35,6 +62,7 @@
     font-family: var(--sans);
     -webkit-user-select: none; user-select: none;
   }
+  button { font-family: var(--sans); cursor: pointer; }
   /* The "frame": a mat inset inside dark wood, so the screen reads as a picture frame. */
   .frame {
     position: fixed;
@@ -43,6 +71,7 @@
     border-radius: 6px;
     box-shadow: inset 0 0 0 1px rgba(0,0,0,.06), inset 0 2px 18px rgba(0,0,0,.18);
     overflow: hidden;
+    transition: background-color .6s ease;
   }
   .screen { position: absolute; inset: 0; display: none; }
   .screen.show { display: flex; animation: fade .9s ease; }
@@ -85,7 +114,14 @@
   @keyframes drift { to { transform: translate(45cqw, 50cqh) scale(1.25); } }
 
   .clock-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4cqmin; padding: 6cqmin; text-align: center; }
-  .clock-inner svg { width: min(78cqw, 52cqh, 520px); height: auto; filter: drop-shadow(0 10px 28px rgba(70,45,20,.16)); }
+  .clock-inner svg { width: min(78cqw, 52cqh, 520px); height: auto; filter: drop-shadow(0 10px 28px var(--clock-shadow)); }
+  .face { fill: var(--face); stroke: var(--face-stroke); transition: fill .6s, stroke .6s; }
+  .hand { stroke: var(--hand); transition: stroke .6s; }
+  .sec { stroke: var(--accent); }
+  .cap { fill: var(--accent); }
+  .tick { stroke: var(--tick-minor); transition: stroke .6s; }
+  .tick.big { stroke: var(--tick-big); }
+  .tick.quarter { stroke: var(--accent); }
   .greeting { font-family: var(--serif); font-size: clamp(20px, 6.5cqmin, 54px); font-weight: 600; margin: 0; }
   .date { font-size: clamp(15px, 4.2cqmin, 34px); color: var(--ink-soft); margin: 0; }
   .status-chip { margin: 1cqmin 0 0; font-size: clamp(14px, 3.4cqmin, 26px); color: var(--ok); font-weight: 500; }
@@ -114,13 +150,22 @@
     display: flex; align-items: center; gap: 14px;
     border: 0; border-radius: 999px; padding: 18px 30px 18px 22px;
     font: 600 clamp(20px, 3vmin, 30px) var(--sans);
-    background: rgba(255,255,255,.92); color: var(--ink);
+    background: rgba(255,255,255,.92); color: #2e241c;
     box-shadow: 0 6px 24px rgba(0,0,0,.18);
   }
   #shareBtn .dot { width: 22px; height: 22px; border-radius: 50%; border: 4px solid var(--accent); }
   #shareBtn.prompt { background: var(--accent); color: #fff; animation: breathe 2.6s ease-in-out infinite; }
   #shareBtn.prompt .dot { border-color: #fff; background: #fff; }
-  @keyframes breathe { 50% { transform: scale(1.05); box-shadow: 0 8px 40px rgba(196,103,58,.55); } }
+  @keyframes breathe { 50% { transform: scale(1.05); box-shadow: 0 8px 40px color-mix(in srgb, var(--accent) 55%, transparent); } }
+
+  /* ── Corner buttons: gallery · clock on/off · settings ── */
+  .corner { position: absolute; top: 2.5vmin; right: 2.5vmin; z-index: 6; display: flex; gap: 10px; }
+  .corner button { width: 52px; height: 52px; border-radius: 50%; border: 0; padding: 0; display: grid; place-items: center;
+    background: var(--chip-bg); color: var(--ink-soft); opacity: .6; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .corner button:hover, .corner button:active { opacity: 1; }
+  .corner svg { width: 26px; height: 26px; }
+  #clockToggle .slash { display: none; }
+  #clockToggle.off .slash { display: inline; }
 
   /* ── Camera ── */
   #cameraScreen { background: #000; flex-direction: column; }
@@ -133,7 +178,10 @@
   .shutter:active { background: rgba(255,255,255,.7); }
   .big-btn { border: 0; border-radius: 22px; padding: 22px 38px; font: 600 clamp(22px, 3.4vmin, 32px) var(--sans); }
   .big-btn.primary { background: var(--ok); color: #fff; }
-  .big-btn.ghost { background: rgba(255,255,255,.9); color: var(--ink); }
+  :root[data-theme="dark"] .big-btn.primary { background: #3f7d58; }
+  .big-btn.ghost { background: rgba(255,255,255,.9); color: #2e241c; }
+  .big-btn.plain { background: var(--mat-2); color: var(--ink); }
+  .big-btn.compact { padding: 16px 26px; font-size: clamp(18px, 2.6vmin, 24px); border-radius: 18px; }
   .preview-selfie { position: absolute; top: 4vmin; left: 4vmin; width: 26vmin; aspect-ratio: 3/4; object-fit: cover; border-radius: 18px; border: 4px solid #fff; }
   .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
   .flash.go { animation: flash .5s ease; }
@@ -145,32 +193,91 @@
   .center p { font-size: clamp(20px, 3vmin, 30px); color: var(--ink-soft); margin: 0; max-width: 34ch; }
   .field { display: flex; flex-direction: column; gap: 8px; width: min(480px, 90%); text-align: left; }
   .field label { font-weight: 600; font-size: 18px; }
-  .field input { font: 22px var(--sans); padding: 16px 18px; border-radius: 14px; border: 2px solid var(--mat-2); background: #fff; color: var(--ink); }
+  .field input { font: 22px var(--sans); padding: 16px 18px; border-radius: 14px; border: 2px solid var(--line); background: var(--input-bg); color: var(--ink); }
   .note { font-size: 15px !important; }
   .spinner { width: 54px; height: 54px; border-radius: 50%; border: 6px solid var(--mat-2); border-top-color: var(--accent); animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(360deg) } }
-
-  /* small, quiet settings button so the family code can be changed on the frame */
-  #gearBtn { position: absolute; top: 2.5vmin; right: 2.5vmin; z-index: 6; width: 48px; height: 48px; border-radius: 50%;
-    border: 0; font-size: 24px; line-height: 1; background: rgba(255,255,255,.55); color: var(--ink-soft); opacity: .55; }
-  #gearBtn:hover, #gearBtn:active { opacity: 1; }
-  #clockToggle { position: absolute; top: 2.5vmin; right: calc(2.5vmin + 58px); z-index: 6; width: 48px; height: 48px; border-radius: 50%;
-    border: 0; padding: 0; display: grid; place-items: center; background: rgba(255,255,255,.55); color: var(--ink-soft); opacity: .55; }
-  #clockToggle:hover, #clockToggle:active { opacity: 1; }
-  #clockToggle svg { width: 26px; height: 26px; }
-  #clockToggle .slash { display: none; }
-  #clockToggle.off .slash { display: inline; }
   .btn-row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
-  .big-btn.plain { background: var(--mat-2); color: var(--ink); }
   .demo-tag { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; font-size: 13px; background: rgba(0,0,0,.55);
     color: #fff; padding: 4px 12px; border-radius: 99px; }
+
+  /* ── Panels (gallery, photo viewer, settings) sit on top of the live frame ── */
+  .panel { position: absolute; z-index: 12; display: flex; flex-direction: column; background: var(--panel); color: var(--ink);
+    box-shadow: 0 10px 60px rgba(0,0,0,.3); animation: fade .3s ease; }
+  .panel.full { inset: 0; }
+  .panel.side { top: 0; right: 0; bottom: 0; width: min(470px, 48%); border-left: 1px solid var(--line); }
+  @media (orientation: portrait) {
+    .panel.side { top: auto; left: 0; width: auto; height: min(62%, 680px); border-left: 0; border-top: 1px solid var(--line); border-radius: 24px 24px 0 0; }
+  }
+  /* while settings are open, the frame shrinks beside the panel = live preview of the clock style */
+  #liveScreen { transition: --tint-a 2.5s ease, --tint-b 2.5s ease, right .35s ease, bottom .35s ease; }
+  .frame.side-open #liveScreen { right: min(470px, 48%); }
+  @media (orientation: portrait) {
+    .frame.side-open #liveScreen { right: 0; bottom: min(62%, 680px); }
+  }
+  .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 22px 24px 14px; }
+  .panel-head h2 { font: 600 clamp(26px, 4vmin, 38px) var(--serif); margin: 0; }
+  .sub { color: var(--ink-soft); font-size: 16px; margin: 6px 0 0; line-height: 1.4; }
+  .panel-body { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 24px 32px; }
+  .seg { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg button { border: 2px solid var(--line); background: var(--input-bg); color: var(--ink); border-radius: 14px;
+    padding: 12px 16px; min-height: 54px; font-weight: 600; font-size: 17px; }
+  .seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .row { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; padding: 10px 0; }
+  .row-label { font-weight: 600; font-size: 18px; min-width: 200px; }
+
+  /* gallery */
+  .day { font: 600 22px var(--serif); margin: 22px 0 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 14px; }
+  .tile { position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: #000; cursor: pointer;
+    outline: 4px solid transparent; outline-offset: -4px; }
+  .tile img { width: 100%; height: 100%; object-fit: cover; display: block; transition: opacity .3s, filter .3s; }
+  .tile.off img { opacity: .4; filter: grayscale(.7); }
+  .tile.now { outline-color: var(--accent); }
+  .tile-cap { position: absolute; left: 0; right: 0; bottom: 0; padding: 28px 12px 10px; display: flex; justify-content: space-between; gap: 8px;
+    background: linear-gradient(transparent, rgba(0,0,0,.72)); color: #fff; font-size: 15px; }
+  .pick { position: absolute; top: 8px; right: 8px; width: 50px; height: 50px; border-radius: 50%; border: 3px solid #fff; padding: 0;
+    display: grid; place-items: center; background: var(--accent); color: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.35); }
+  .pick svg { width: 24px; height: 24px; }
+  .tile.off .pick { background: rgba(0,0,0,.35); }
+  .tile.off .pick svg { opacity: 0; }
+  .now-tag { position: absolute; top: 12px; left: 12px; display: none; background: var(--accent); color: #fff; font-size: 13px; font-weight: 700;
+    padding: 4px 10px; border-radius: 99px; }
+  .tile.now .now-tag { display: inline-block; }
+  .empty { color: var(--ink-soft); font-size: 20px; text-align: center; padding: 50px 10px; }
+
+  /* photo viewer */
+  #viewer { z-index: 13; background: #120d0a; color: #fff; }
+  .v-stage { position: relative; flex: 1; min-height: 0; touch-action: pan-y; }
+  #viewerImg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #viewerSelfie { position: absolute; top: 20px; left: 20px; width: min(22vmin, 200px); aspect-ratio: 3/4; object-fit: cover;
+    border-radius: 16px; border: 4px solid #fff; box-shadow: 0 6px 24px rgba(0,0,0,.4); }
+  .v-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 76px; height: 76px; border-radius: 50%; border: 0;
+    background: rgba(255,255,255,.18); color: #fff; font-size: 44px; line-height: 1; padding: 0 0 6px; }
+  .v-prev { left: 18px; } .v-next { right: 18px; }
+  .v-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 16px 20px; background: #1d1612; }
+  .v-info { flex: 1; min-width: 180px; }
+  .v-info b { display: block; font: 600 clamp(22px, 3.4vmin, 30px) var(--serif); }
+  .v-info span { opacity: .8; font-size: 17px; }
+  #viewer .big-btn.plain { background: #3a2f27; color: #fff; }
+  #viewerPick.on { background: color-mix(in srgb, var(--accent) 35%, #3a2f27); }
+
+  /* settings */
+  .set-sec { padding: 16px 0; border-top: 1px solid var(--line); }
+  .set-sec:first-child { border-top: 0; padding-top: 4px; }
+  .set-sec h3 { margin: 0 0 12px; font-size: 19px; }
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
+  .swatch { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 58px; border-radius: 14px;
+    border: 2px solid var(--line); background: var(--input-bg); color: var(--ink); font-weight: 600; font-size: 16px; }
+  .swatch .dot { width: 30px; height: 30px; border-radius: 50%; flex: none; }
+  .swatch.on { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 </style>
 </head>
 <body>
 <div class="frame">
   <div id="demoTag" class="demo-tag" hidden>Local demo mode</div>
 
-  <!-- Setup (first run only) -->
+  <!-- Setup (first run, or "Change name or family code") -->
   <section id="setupScreen" class="screen center">
     <h1>Set up this frame</h1>
     <p>Use the same family code as the family app.</p>
@@ -180,7 +287,7 @@
       <button id="setupCancel" class="big-btn plain" hidden>Cancel</button>
       <button id="setupSave" class="big-btn primary">Save</button>
     </div>
-    <p class="note">You can change this any time with the ⚙︎ button in the top-right corner.</p>
+    <p class="note">You can change this any time from the settings button in the top-right corner.</p>
   </section>
 
   <!-- Tap to begin (needed for sound + keep-awake) -->
@@ -201,22 +308,22 @@
       </div>
     </div>
     <div class="clock-pane">
-    <div class="glow"></div><div class="glow two"></div>
-    <div class="clock-inner">
-    <svg viewBox="0 0 200 200" aria-hidden="true">
-      <circle cx="100" cy="100" r="96" fill="#fffaf2" stroke="#d9c8ae" stroke-width="3"/>
-      <g id="ticks"></g>
-      <line id="hHand" x1="100" y1="100" x2="100" y2="52" stroke="#2e241c" stroke-width="7" stroke-linecap="round"/>
-      <line id="mHand" x1="100" y1="100" x2="100" y2="30" stroke="#2e241c" stroke-width="4.5" stroke-linecap="round"/>
-      <line id="sHand" x1="100" y1="114" x2="100" y2="24" stroke="#c4673a" stroke-width="1.8" stroke-linecap="round"/>
-      <circle cx="100" cy="100" r="5" fill="#c4673a"/>
-    </svg>
-    <div class="words">
-      <p class="greeting" id="greeting">Good morning</p>
-      <p class="date" id="dateLine"></p>
-      <p class="status-chip" id="statusChip"></p>
-    </div>
-    </div>
+      <div class="glow"></div><div class="glow two"></div>
+      <div class="clock-inner">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <circle class="face" cx="100" cy="100" r="96" stroke-width="3"/>
+          <g id="ticks"></g>
+          <line id="hHand" class="hand" x1="100" y1="100" x2="100" y2="52" stroke-width="7" stroke-linecap="round"/>
+          <line id="mHand" class="hand" x1="100" y1="100" x2="100" y2="30" stroke-width="4.5" stroke-linecap="round"/>
+          <line id="sHand" class="sec" x1="100" y1="114" x2="100" y2="24" stroke-width="1.8" stroke-linecap="round"/>
+          <circle class="cap" cx="100" cy="100" r="5"/>
+        </svg>
+        <div class="words">
+          <p class="greeting" id="greeting">Good morning</p>
+          <p class="date" id="dateLine"></p>
+          <p class="status-chip" id="statusChip"></p>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -245,26 +352,201 @@
     <p id="msgText"></p>
   </section>
 
+  <!-- Gallery: all photos, choose what's in the slideshow, how long each shows -->
+  <div id="gallery" class="panel full" hidden>
+    <div class="panel-head">
+      <div>
+        <h2>Photos</h2>
+        <p class="sub">Tap a photo to see it big. Photos with a ✓ are in the slideshow. New photos join it for a day.</p>
+      </div>
+      <button class="big-btn primary compact" id="galleryDone">Done</button>
+    </div>
+    <div class="panel-body">
+      <div class="row">
+        <span class="row-label">Change photo every</span>
+        <div class="seg" id="intervalSeg"></div>
+      </div>
+      <div class="row">
+        <span class="row-label" id="pickCount"></span>
+        <div class="seg">
+          <button id="pickAll">All</button>
+          <button id="pickNone">None</button>
+          <button id="pickReset">Reset</button>
+        </div>
+      </div>
+      <div id="galleryGrid"></div>
+    </div>
+  </div>
+
+  <!-- One photo, big -->
+  <div id="viewer" class="panel full" hidden>
+    <div class="v-stage" id="viewerStage">
+      <img id="viewerImg" alt="">
+      <img id="viewerSelfie" alt="">
+      <button class="v-nav v-prev" id="viewerPrev" aria-label="Previous photo">‹</button>
+      <button class="v-nav v-next" id="viewerNext" aria-label="Next photo">›</button>
+    </div>
+    <div class="v-bar">
+      <button class="big-btn plain compact" id="viewerBack">‹ Back</button>
+      <div class="v-info"><b id="viewerWho"></b><span id="viewerWhen"></span></div>
+      <button class="big-btn plain compact" id="viewerPick">✓ In slideshow</button>
+      <button class="big-btn primary compact" id="viewerShow">Show on frame now</button>
+    </div>
+  </div>
+
+  <!-- Settings: clock style + frame details -->
+  <div id="settings" class="panel side" hidden>
+    <div class="panel-head">
+      <h2>Settings</h2>
+      <button class="big-btn primary compact" id="settingsDone">Done</button>
+    </div>
+    <div class="panel-body">
+      <div class="set-sec">
+        <h3>Clock theme</h3>
+        <div class="seg" id="themeSeg">
+          <button data-theme="light">☀︎ Light</button>
+          <button data-theme="dark">☾ Dark</button>
+          <button data-theme="auto">◐ Auto</button>
+        </div>
+        <p class="sub">Auto is dark from 7 pm to 7 am.</p>
+      </div>
+      <div class="set-sec">
+        <h3>Clock colour</h3>
+        <div class="swatches" id="swatches"></div>
+      </div>
+      <div class="set-sec">
+        <h3>This frame</h3>
+        <p class="sub" id="frameInfo" style="margin:0 0 12px"></p>
+        <button class="big-btn plain compact" id="editFrame">Change name or family code</button>
+      </div>
+    </div>
+  </div>
+
   <button id="shareBtn" hidden><span class="dot"></span><span id="shareLabel">Share my moment</span></button>
-  <button id="gearBtn" aria-label="Frame settings" hidden>⚙︎</button>
-  <button id="clockToggle" aria-label="Show or hide the clock" hidden>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-      <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path class="slash" d="M4 4l16 16"/>
-    </svg>
-  </button>
+  <div class="corner">
+    <button id="galleryBtn" aria-label="Photo gallery" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+        <rect x="3" y="3" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.6"/>
+        <rect x="3" y="13.5" width="7.5" height="7.5" rx="1.6"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.6"/>
+      </svg>
+    </button>
+    <button id="clockToggle" aria-label="Show or hide the clock" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path class="slash" d="M4 4l16 16"/>
+      </svg>
+    </button>
+    <button id="settingsBtn" aria-label="Settings" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>
+      </svg>
+    </button>
+  </div>
 </div>
 
 <script type="module">
 import {
-  IS_DEMO, createStore, getSetting, setSetting, currentPrompt, isLateNow, isToday,
-  DualCamera, formatTime, timeAgo, chime, unlockAudio, sleep,
+  IS_DEMO, createStore, getSetting, setSetting, currentPrompt, isLateNow, isToday, dayKey,
+  DualCamera, formatTime, chime, unlockAudio, sleep,
 } from "./shared.js?v=5";
 
 const $ = (id) => document.getElementById(id);
+const DAY = 24 * 3600 * 1000;
 const screens = ["setupScreen", "startScreen", "liveScreen", "cameraScreen", "msgScreen"];
+const PANELS = ["gallery", "viewer", "settings"];
 let current = null;
 let mode = "clock";        // "clock" | "split" | "photo"
+let panelOpen = false;
 let clockOn = getSetting("frame_clock", "on") !== "off";
+
+// ── settings: a link like frame.html?code=abc&name=Grandma sets them once.
+// The params are then removed from the address bar, so reloading (or a
+// bookmark of the clean URL) never overwrites a code changed in settings.
+const params = new URLSearchParams(location.search);
+if (params.get("code")) setSetting("frame_code", params.get("code"));
+if (params.get("name")) setSetting("frame_name", params.get("name"));
+if (params.has("code") || params.has("name")) history.replaceState(null, "", location.pathname);
+let code = getSetting("frame_code");
+let elderName = getSetting("frame_name", "Grandma");
+
+let store, posts = [];
+let forced = null;         // a photo shown out of turn: { post, until, isNew } (new arrival or "Show now")
+let rotIndex = -1, rotNextAt = 0;
+let shownKey = "", shownId = null;
+let busy = false;          // camera / sending in progress
+let lastPromptAt = 0;
+
+$("demoTag").hidden = !IS_DEMO;
+
+// ───────────────────────── look: theme + clock colour ─────────────────────────
+const SWATCHES = [
+  { name: "Terracotta", accent: "#c4673a", partner: "#8fa37a" },
+  { name: "Sage",       accent: "#5e8c5a", partner: "#d2a65a" },
+  { name: "Ocean",      accent: "#2f6fb0", partner: "#5fb0a5" },
+  { name: "Rose",       accent: "#c0507a", partner: "#e3a36b" },
+  { name: "Plum",       accent: "#7a4ea3", partner: "#d27f9c" },
+  { name: "Gold",       accent: "#b7860f", partner: "#c4673a" },
+];
+const BASE = { light: [246, 239, 227], dark: [27, 22, 18] };
+let themePref = getSetting("frame_theme", "light");     // light | dark | auto
+let accentName = getSetting("frame_accent", "Terracotta");
+let appliedTheme = null;
+
+const swatch = () => SWATCHES.find((s) => s.name === accentName) || SWATCHES[0];
+const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v * t + b[i] * (1 - t)));
+const css = ([r, g, b]) => `rgb(${r} ${g} ${b})`;
+function resolvedTheme() {
+  if (themePref !== "auto") return themePref;
+  const h = new Date().getHours();
+  return h >= 19 || h < 7 ? "dark" : "light";
+}
+function applyLook(force = false) {
+  document.documentElement.style.setProperty("--accent", swatch().accent);
+  const t = resolvedTheme();
+  if (t === appliedTheme && !force) return;
+  appliedTheme = t;
+  document.documentElement.dataset.theme = t;
+  refreshTints();
+}
+// Gradient colours when no photo is showing: from the chosen clock colour.
+function defaultTints() {
+  const base = BASE[appliedTheme || "light"], s = swatch();
+  return [css(mixRgb(hexRgb(s.accent), base, 0.3)), css(mixRgb(hexRgb(s.partner), base, 0.3))];
+}
+function setTints([a, b]) {
+  $("liveScreen").style.setProperty("--tint-a", a);
+  $("liveScreen").style.setProperty("--tint-b", b);
+}
+function refreshTints() {
+  const img = $("photoMain");
+  if (mode !== "clock" && img.complete && img.naturalWidth) setTints(tintsFromImage(img));
+  else setTints(defaultTints());
+}
+// Two soft colours from the photo (top half / bottom half) for the gradient,
+// pastel in light theme, deep in dark theme.
+function tintsFromImage(img) {
+  try {
+    const N = 12, c = document.createElement("canvas");
+    c.width = c.height = N;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(img, 0, 0, N, N);
+    const d = x.getImageData(0, 0, N, N).data;
+    const avg = (y0, y1) => {
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let y = y0; y < y1; y++) for (let i = 0; i < N; i++) { const k = (y * N + i) * 4; r += d[k]; g += d[k + 1]; b += d[k + 2]; n++; }
+      return [r / n, g / n, b / n];
+    };
+    const dark = appliedTheme === "dark";
+    const soften = (rgb) => {
+      const l = (rgb[0] + rgb[1] + rgb[2]) / 3;
+      const boosted = rgb.map((v) => Math.max(0, Math.min(255, l + (v - l) * 1.7)));
+      return css(mixRgb(boosted, dark ? BASE.dark : [255, 255, 255], dark ? 0.42 : 0.5));
+    };
+    return [soften(avg(0, N / 2)), soften(avg(N / 2, N))];
+  } catch { return defaultTints(); } // image not readable (no CORS) → clock-colour default
+}
+
+// ───────────────────────── screens + corner buttons ─────────────────────────
 function show(id) {
   if (current === id) return;
   current = id;
@@ -272,9 +554,10 @@ function show(id) {
   updateCorners();
 }
 function updateCorners() {
-  const idle = current === "liveScreen";
+  const idle = current === "liveScreen" && !panelOpen;
   $("shareBtn").hidden = !idle;
-  $("gearBtn").hidden = !idle;
+  $("galleryBtn").hidden = !idle;
+  $("settingsBtn").hidden = !idle;
   $("clockToggle").hidden = !idle || mode === "clock"; // nothing to toggle when the clock is all there is
   $("clockToggle").classList.toggle("off", !clockOn);
 }
@@ -284,41 +567,38 @@ function setMode(m) {
   ["clock", "split", "photo"].forEach((x) => $("liveScreen").classList.toggle("mode-" + x, x === m));
   updateCorners();
 }
+$("clockToggle").onclick = () => {
+  clockOn = !clockOn;
+  setSetting("frame_clock", clockOn ? "on" : "off");
+  updateCorners();
+  tick();
+};
 
-// ── settings: a link like frame.html?code=abc&name=Grandma sets them once.
-// The params are then removed from the address bar, so reloading (or a
-// bookmark of the clean URL) never overwrites a code changed in ⚙︎ settings.
-const params = new URLSearchParams(location.search);
-if (params.get("code")) setSetting("frame_code", params.get("code"));
-if (params.get("name")) setSetting("frame_name", params.get("name"));
-if (params.has("code") || params.has("name")) history.replaceState(null, "", location.pathname);
-let code = getSetting("frame_code");
-let elderName = getSetting("frame_name", "Grandma");
+// Panels close by themselves after 2 minutes untouched, so the frame never
+// gets stuck on a menu.
+let panelTimer;
+function armPanelTimer() { clearTimeout(panelTimer); panelTimer = setTimeout(closePanels, 120000); }
+function openPanel(id) {
+  PANELS.forEach((p) => ($(p).hidden = p !== id));
+  document.querySelector(".frame").classList.toggle("side-open", id === "settings");
+  panelOpen = true; updateCorners(); armPanelTimer();
+}
+function closePanels() {
+  PANELS.forEach((p) => ($(p).hidden = true));
+  document.querySelector(".frame").classList.remove("side-open");
+  panelOpen = false; clearTimeout(panelTimer); updateCorners();
+}
+PANELS.forEach((p) => $(p).addEventListener("pointerdown", armPanelTimer));
 
-let store, posts = [];
-let spotlight = null;      // a newly-arrived photo shown right away
-let spotlightUntil = 0;
-let rotIndex = 0, rotNextAt = 0;
-let shownKey = "";         // which photo is currently on screen
-let busy = false;          // camera / sending in progress
-let lastPromptAt = 0;
-
-$("demoTag").hidden = !IS_DEMO;
-
-// ── Setup ──
+// ───────────────────────── setup (name + family code) ─────────────────────────
 function openSetup() {
+  closePanels();
   $("elderName").value = elderName;
   $("familyCode").value = code;
   $("setupCancel").hidden = !store; // first-run setup has nothing to go back to
   show("setupScreen");
 }
-$("gearBtn").onclick = openSetup;
 $("setupCancel").onclick = () => { current = null; show("liveScreen"); tick(); };
-$("clockToggle").onclick = () => {
-  clockOn = !clockOn;
-  setSetting("frame_clock", clockOn ? "on" : "off");
-  tick();
-};
 $("setupSave").onclick = () => {
   const c = $("familyCode").value.trim();
   if (!c) { $("familyCode").focus(); return; }
@@ -327,7 +607,29 @@ $("setupSave").onclick = () => {
   location.href = location.pathname; // reload cleanly
 };
 
-// ── Clock ──
+// ───────────────────────── settings panel ─────────────────────────
+SWATCHES.forEach((s) => {
+  const b = document.createElement("button");
+  b.className = "swatch"; b.dataset.name = s.name;
+  const dot = document.createElement("span"); dot.className = "dot"; dot.style.background = s.accent;
+  const label = document.createElement("span"); label.textContent = s.name;
+  b.append(dot, label);
+  b.onclick = () => { accentName = s.name; setSetting("frame_accent", s.name); applyLook(true); renderSettings(); };
+  $("swatches").append(b);
+});
+$("themeSeg").querySelectorAll("button").forEach((b) => {
+  b.onclick = () => { themePref = b.dataset.theme; setSetting("frame_theme", themePref); applyLook(true); renderSettings(); };
+});
+function renderSettings() {
+  $("themeSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.theme === themePref));
+  $("swatches").querySelectorAll(".swatch").forEach((b) => b.classList.toggle("on", b.dataset.name === swatch().name));
+  $("frameInfo").textContent = `${elderName}'s frame · family code “${code}”`;
+}
+$("settingsBtn").onclick = () => { renderSettings(); openPanel("settings"); };
+$("settingsDone").onclick = closePanels;
+$("editFrame").onclick = openSetup;
+
+// ───────────────────────── clock ─────────────────────────
 (function buildTicks() {
   const g = $("ticks");
   for (let i = 0; i < 60; i++) {
@@ -337,7 +639,7 @@ $("setupSave").onclick = () => {
     const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
     l.setAttribute("x1", 100 + r1 * Math.sin(a)); l.setAttribute("y1", 100 - r1 * Math.cos(a));
     l.setAttribute("x2", 100 + r2 * Math.sin(a)); l.setAttribute("y2", 100 - r2 * Math.cos(a));
-    l.setAttribute("stroke", big ? "#2e241c" : "#c9b89d");
+    l.setAttribute("class", "tick" + (big ? " big" : "") + (i % 15 === 0 ? " quarter" : ""));
     l.setAttribute("stroke-width", big ? 3.2 : 1.4);
     l.setAttribute("stroke-linecap", "round");
     g.appendChild(l);
@@ -357,33 +659,55 @@ function updateClock() {
   $("statusChip").textContent = mine ? `✓ You shared a moment at ${formatTime(mine.created_at)}` : "";
 }
 
-// ── Photo display ──
-const DEFAULT_TINTS = ["#f3d9c6", "#dfe6d3"];
-function setTints([a, b]) {
-  $("liveScreen").style.setProperty("--tint-a", a);
-  $("liveScreen").style.setProperty("--tint-b", b);
+// ───────────────────────── slideshow: which photos, how long ─────────────────────────
+// By default, family photos from the last 24 hours are in the slideshow.
+// The gallery can add older ones ("picked") or take any out ("dropped").
+const loadIds = (k) => { try { return new Set(JSON.parse(getSetting(k, "[]"))); } catch { return new Set(); } };
+let picked = loadIds("frame_picked"), dropped = loadIds("frame_dropped");
+const saveIds = () => {
+  setSetting("frame_picked", JSON.stringify([...picked].slice(-300)));
+  setSetting("frame_dropped", JSON.stringify([...dropped].slice(-300)));
+};
+const allPhotos = () => posts.filter((p) => p.kind === "photo" && p.main_url);
+const autoIn = (p) => p.role === "family" && Date.now() - new Date(p.created_at) < DAY;
+const inSlideshow = (p) => !dropped.has(p.id) && (picked.has(p.id) || autoIn(p));
+function setInSlideshow(p, on) {
+  if (on) { dropped.delete(p.id); if (!autoIn(p)) picked.add(p.id); }
+  else { picked.delete(p.id); if (autoIn(p)) dropped.add(p.id); }
+  saveIds();
 }
-// Pick two soft pastel colours from the photo (top half / bottom half) for the gradient.
-function tintsFromImage(img) {
-  try {
-    const N = 12, c = document.createElement("canvas");
-    c.width = c.height = N;
-    const x = c.getContext("2d", { willReadFrequently: true });
-    x.drawImage(img, 0, 0, N, N);
-    const d = x.getImageData(0, 0, N, N).data;
-    const avg = (y0, y1) => {
-      let r = 0, g = 0, b = 0, n = 0;
-      for (let y = y0; y < y1; y++) for (let i = 0; i < N; i++) { const k = (y * N + i) * 4; r += d[k]; g += d[k + 1]; b += d[k + 2]; n++; }
-      return [r / n, g / n, b / n];
-    };
-    const soften = (rgb) => {
-      const l = (rgb[0] + rgb[1] + rgb[2]) / 3;
-      const [r, g, b] = rgb.map((v) => Math.max(0, Math.min(255, l + (v - l) * 1.7)) * 0.5 + 255 * 0.5);
-      return `rgb(${r | 0} ${g | 0} ${b | 0})`;
-    };
-    return [soften(avg(0, N / 2)), soften(avg(N / 2, N))];
-  } catch { return DEFAULT_TINTS; } // image not readable (no CORS) → warm default
+const slideshowPhotos = () => allPhotos().filter(inSlideshow);
+
+const INTERVALS = [[10, "10 sec"], [15, "15 sec"], [30, "30 sec"], [60, "1 min"], [300, "5 min"], [0, "Don't change"]];
+let intervalSec = Number(getSetting("frame_interval", "15"));
+const intervalMs = () => (intervalSec > 0 ? intervalSec * 1000 : Infinity);
+function setIntervalSec(s) {
+  intervalSec = s;
+  setSetting("frame_interval", String(s));
+  rotNextAt = Date.now() + intervalMs();
+  if (forced && !forced.isNew) forced.until = Date.now() + intervalMs();
+  renderIntervalSeg();
 }
+function renderIntervalSeg() {
+  const seg = $("intervalSeg");
+  if (!seg.children.length) {
+    INTERVALS.forEach(([s, label]) => {
+      const b = document.createElement("button"); b.textContent = label; b.dataset.sec = s;
+      b.onclick = () => setIntervalSec(s);
+      seg.append(b);
+    });
+  }
+  seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", Number(b.dataset.sec) === intervalSec));
+}
+
+/** Put a chosen photo on the frame right away. */
+function showNow(p) {
+  forced = { post: p, until: Date.now() + (intervalSec > 0 ? Math.max(intervalMs(), 15000) : Infinity), isNew: false };
+  closePanels();
+  tick();
+}
+
+// ───────────────────────── photo display ─────────────────────────
 // 70/30 when the photo's orientation matches the screen's, 60/40 when it doesn't.
 function applyRatio() {
   const img = $("photoMain");
@@ -394,6 +718,7 @@ function applyRatio() {
 }
 addEventListener("resize", applyRatio);
 
+const nameOf = (p) => (p.role === "elder" ? "You" : p.author || "Family");
 function renderPhoto(p, isNew) {
   const img = $("photoMain");
   img.crossOrigin = "anonymous"; // lets us read colours for the gradient
@@ -404,37 +729,42 @@ function renderPhoto(p, isNew) {
   $("photoSelfie").hidden = !p.selfie_url;
   if (p.selfie_url) $("photoSelfie").src = p.selfie_url;
   $("photoWho").innerHTML = "";
-  $("photoWho").append(p.author || "Family");
+  $("photoWho").append(nameOf(p));
   if (isNew) { const b = document.createElement("span"); b.className = "new-badge"; b.textContent = "NEW"; $("photoWho").append(b); }
   $("photoWhat").textContent = [formatTime(p.created_at), p.caption].filter(Boolean).join("  ·  ");
 }
 
-function familyPhotos() {
-  const dayAgo = Date.now() - 24 * 3600 * 1000;
-  return posts.filter((p) => p.kind === "photo" && p.role === "family" && p.main_url && new Date(p.created_at) > dayAgo).slice(0, 6);
-}
-// Main loop. No BeReal → clock fills the frame. BeReals → photo + clock
-// (or photo only if the clock was switched off), rotating every 15 s.
+// Main loop. No photos in the slideshow → clock fills the frame. Otherwise
+// photo + clock (or photo only if the clock is switched off), changing at the
+// chosen interval. New arrivals and "Show now" jump the queue.
 function tick() {
+  applyLook();
   updateClock();
   updatePromptButton();
   if (busy || current === "setupScreen" || current === "startScreen") return;
 
   const now = Date.now();
+  const photos = slideshowPhotos();
   let item = null, isNew = false;
-  if (spotlight && now < spotlightUntil) { item = spotlight; isNew = true; }
+  if (forced && now < forced.until) { item = forced.post; isNew = forced.isNew; }
   else {
-    if (spotlight) { spotlight = null; rotIndex = 0; rotNextAt = now + 15000; }
-    const photos = familyPhotos();
+    if (forced) {
+      // Carry on the slideshow after the photo that was just shown.
+      const i = photos.findIndex((p) => p.id === forced.post.id);
+      rotIndex = i;
+      rotNextAt = i >= 0 && intervalMs() === Infinity ? Infinity : 0;
+      forced = null;
+    }
     if (photos.length) {
-      if (now >= rotNextAt) { rotIndex = (rotIndex + 1) % photos.length; rotNextAt = now + 15000; }
-      item = photos[rotIndex % photos.length];
+      if (now >= rotNextAt) { rotIndex = (rotIndex + 1) % photos.length; rotNextAt = now + intervalMs(); }
+      item = photos[((rotIndex % photos.length) + photos.length) % photos.length];
     }
   }
   const key = item ? item.id + (isNew ? "*" : "") : "";
   if (key !== shownKey) {
-    shownKey = key;
-    if (item) renderPhoto(item, isNew); else setTints(DEFAULT_TINTS);
+    shownKey = key; shownId = item ? item.id : null;
+    if (item) renderPhoto(item, isNew); else setTints(defaultTints());
+    markOnScreen();
   }
   setMode(item ? (clockOn ? "split" : "photo") : "clock");
   show("liveScreen");
@@ -449,7 +779,113 @@ function updatePromptButton() {
   if (active && p.at.getTime() !== lastPromptAt) { lastPromptAt = p.at.getTime(); chime(); }
 }
 
-// ── Camera flow ──
+// ───────────────────────── gallery ─────────────────────────
+const CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+function dayLabel(iso) {
+  const d = new Date(iso);
+  if (dayKey(d) === dayKey()) return "Today";
+  const y = new Date(); y.setDate(y.getDate() - 1);
+  if (dayKey(d) === dayKey(y)) return "Yesterday";
+  return d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+}
+function updatePickCount() {
+  const photos = allPhotos();
+  const n = photos.filter(inSlideshow).length;
+  $("pickCount").textContent = photos.length ? `${n} of ${photos.length} in the slideshow` : "No photos yet";
+}
+function renderGallery() {
+  renderIntervalSeg();
+  updatePickCount();
+  const grid = $("galleryGrid");
+  grid.innerHTML = "";
+  const photos = allPhotos();
+  if (!photos.length) {
+    const p = document.createElement("p"); p.className = "empty";
+    p.textContent = "No photos yet. When your family shares a moment, it will appear here.";
+    grid.append(p); return;
+  }
+  let lastDay = null, tiles = null;
+  photos.forEach((p, idx) => {
+    const day = dayLabel(p.created_at);
+    if (day !== lastDay) {
+      lastDay = day;
+      const h = document.createElement("h3"); h.className = "day"; h.textContent = day;
+      tiles = document.createElement("div"); tiles.className = "tiles";
+      grid.append(h, tiles);
+    }
+    tiles.append(tile(p, idx));
+  });
+}
+function tile(p, idx) {
+  const t = document.createElement("div");
+  t.className = "tile"; t.dataset.id = p.id;
+  t.classList.toggle("off", !inSlideshow(p));
+  t.classList.toggle("now", p.id === shownId);
+  const img = new Image(); img.src = p.main_url; img.loading = "lazy"; img.alt = `Photo from ${nameOf(p)}`;
+  const cap = document.createElement("div"); cap.className = "tile-cap";
+  const who = document.createElement("b"); who.textContent = nameOf(p);
+  const when = document.createElement("span"); when.textContent = formatTime(p.created_at);
+  cap.append(who, when);
+  const nowTag = document.createElement("span"); nowTag.className = "now-tag"; nowTag.textContent = "On screen";
+  const pick = document.createElement("button"); pick.className = "pick"; pick.innerHTML = CHECK;
+  pick.setAttribute("aria-label", "In the slideshow");
+  pick.onclick = (e) => { e.stopPropagation(); setInSlideshow(p, !inSlideshow(p)); refreshTile(p); };
+  t.append(img, cap, nowTag, pick);
+  t.onclick = () => openViewer(idx);
+  return t;
+}
+function refreshTile(p) {
+  const t = $("galleryGrid").querySelector(`[data-id="${CSS.escape(p.id)}"]`);
+  if (t) t.classList.toggle("off", !inSlideshow(p));
+  updatePickCount();
+}
+function markOnScreen() {
+  $("galleryGrid").querySelectorAll(".tile").forEach((t) => t.classList.toggle("now", t.dataset.id === shownId));
+}
+$("galleryBtn").onclick = () => { renderGallery(); openPanel("gallery"); };
+$("galleryDone").onclick = closePanels;
+$("pickAll").onclick = () => { allPhotos().forEach((p) => setInSlideshow(p, true)); renderGallery(); };
+$("pickNone").onclick = () => { allPhotos().forEach((p) => setInSlideshow(p, false)); renderGallery(); };
+$("pickReset").onclick = () => { picked.clear(); dropped.clear(); saveIds(); renderGallery(); };
+
+// ───────────────────────── photo viewer ─────────────────────────
+let viewerIdx = 0;
+function openViewer(idx) { viewerIdx = idx; renderViewer(); $("viewer").hidden = false; armPanelTimer(); }
+function viewerPhoto() {
+  const photos = allPhotos();
+  if (!photos.length) return null;
+  viewerIdx = ((viewerIdx % photos.length) + photos.length) % photos.length;
+  return photos[viewerIdx];
+}
+function renderViewer() {
+  const p = viewerPhoto();
+  if (!p) { $("viewer").hidden = true; return; }
+  $("viewerImg").src = p.main_url;
+  $("viewerSelfie").hidden = !p.selfie_url;
+  if (p.selfie_url) $("viewerSelfie").src = p.selfie_url;
+  $("viewerWho").textContent = nameOf(p);
+  $("viewerWhen").textContent = [dayLabel(p.created_at) + ", " + formatTime(p.created_at), p.caption].filter(Boolean).join(" · ");
+  const on = inSlideshow(p);
+  $("viewerPick").textContent = on ? "✓ In slideshow" : "+ Add to slideshow";
+  $("viewerPick").classList.toggle("on", on);
+  const many = allPhotos().length > 1;
+  $("viewerPrev").hidden = $("viewerNext").hidden = !many;
+}
+$("viewerBack").onclick = () => { $("viewer").hidden = true; };
+$("viewerPrev").onclick = () => { viewerIdx--; renderViewer(); };
+$("viewerNext").onclick = () => { viewerIdx++; renderViewer(); };
+$("viewerPick").onclick = () => { const p = viewerPhoto(); if (!p) return; setInSlideshow(p, !inSlideshow(p)); renderViewer(); refreshTile(p); };
+$("viewerShow").onclick = () => { const p = viewerPhoto(); if (p) showNow(p); };
+// swipe left / right between photos
+let swipeX = null;
+$("viewerStage").addEventListener("pointerdown", (e) => { swipeX = e.clientX; });
+$("viewerStage").addEventListener("pointerup", (e) => {
+  if (swipeX == null) return;
+  const dx = e.clientX - swipeX; swipeX = null;
+  if (Math.abs(dx) > 60) { viewerIdx += dx < 0 ? 1 : -1; renderViewer(); }
+});
+
+// ───────────────────────── camera flow ─────────────────────────
 const cam = new DualCamera($("video"));
 let captured = null;
 
@@ -462,7 +898,7 @@ async function openCamera() {
   $("camTitle").textContent = "Point the camera at your moment";
   show("cameraScreen");
   try { await cam.open("environment"); }
-  catch (e) { await message("Camera not available", "Please allow camera access in Settings, then try again.", false, 4000); busy = false; rotNextAt = 0; }
+  catch (e) { await message("Camera not available", "Please allow camera access in Settings, then try again.", false, 4000); busy = false; rotNextAt = 0; tick(); }
 }
 $("shareBtn").onclick = openCamera;
 $("camCancel").onclick = () => { cam.stop(); busy = false; rotNextAt = 0; tick(); };
@@ -502,7 +938,7 @@ async function message(title, text, spinner, ms) {
 }
 function flash() { const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
 
-// ── Start ──
+// ───────────────────────── start ─────────────────────────
 async function keepAwake() {
   try {
     let lock = await navigator.wakeLock?.request("screen");
@@ -513,6 +949,7 @@ async function keepAwake() {
 }
 
 async function start() {
+  applyLook(true);
   if (!code) return openSetup();
   show("startScreen");
   try {
@@ -528,8 +965,10 @@ async function start() {
     if (posts.some((x) => x.id === p.id)) return;
     posts = [p, ...posts];
     if (p.kind === "photo" && p.role === "family" && !busy) {
-      spotlight = p; spotlightUntil = Date.now() + 60000; chime();
+      forced = { post: p, until: Date.now() + 60000, isNew: true };
+      chime();
     }
+    if (!$("gallery").hidden) renderGallery();
     tick();
   });
   $("startScreen").addEventListener("click", () => {
