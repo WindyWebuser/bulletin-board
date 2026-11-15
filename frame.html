@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Frame">
+<meta name="theme-color" content="#2b1d14">
+<link rel="manifest" href="manifest-frame.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Bulletin Board Frame</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --wood: #2b1d14;
+    --mat: #f6efe3;
+    --mat-2: #ece2d0;
+    --ink: #2e241c;
+    --ink-soft: #6f5f50;
+    --accent: #c4673a;
+    --accent-soft: #f3d9c6;
+    --ok: #3f7d58;
+    --serif: "Fraunces", Georgia, serif;
+    --sans: "Inter", system-ui, -apple-system, sans-serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    background: var(--wood);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-user-select: none; user-select: none;
+  }
+  /* The "frame": a mat inset inside dark wood, so the screen reads as a picture frame. */
+  .frame {
+    position: fixed;
+    inset: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+    background: var(--mat);
+    border-radius: 6px;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,.06), inset 0 2px 18px rgba(0,0,0,.18);
+    overflow: hidden;
+  }
+  .screen { position: absolute; inset: 0; display: none; }
+  .screen.show { display: flex; animation: fade .9s ease; }
+  @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
+
+  /* ── Idle clock ── */
+  #clockScreen { flex-direction: column; align-items: center; justify-content: center; gap: 3vmin; padding: 5vmin; text-align: center; }
+  #clockScreen svg { width: min(52vmin, 440px); height: auto; }
+  .greeting { font-family: var(--serif); font-size: clamp(28px, 5vmin, 54px); font-weight: 600; margin: 0; }
+  .date { font-size: clamp(20px, 3.4vmin, 34px); color: var(--ink-soft); margin: 0; }
+  .status-chip { margin-top: 1vmin; font-size: clamp(17px, 2.6vmin, 26px); color: var(--ok); font-weight: 500; }
+  @media (orientation: landscape) {
+    #clockScreen { flex-direction: row; gap: 7vmin; text-align: left; }
+    #clockScreen .words { max-width: 46vw; }
+    #clockScreen svg { width: min(66vmin, 520px); }
+  }
+
+  /* ── Photo ── */
+  #photoScreen { background: #1b130d; }
+  .photo-bg { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(40px) brightness(.55); }
+  .photo-main { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  .photo-selfie { position: absolute; top: 3.5vmin; left: 3.5vmin; width: 24vmin; max-width: 220px; aspect-ratio: 3/4; object-fit: cover;
+    border-radius: 18px; border: 4px solid #fff; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  .photo-caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 10vmin 5vmin 4vmin;
+    background: linear-gradient(transparent, rgba(0,0,0,.72)); color: #fff; }
+  .photo-caption .who { font-family: var(--serif); font-size: clamp(30px, 6vmin, 64px); font-weight: 600; margin: 0; }
+  .photo-caption .what { font-size: clamp(20px, 3.4vmin, 34px); opacity: .92; margin: .6vmin 0 0; }
+  .new-badge { display: inline-block; background: var(--accent); color: #fff; font-family: var(--sans); font-size: .42em; font-weight: 600;
+    padding: .25em .7em; border-radius: 99px; vertical-align: middle; margin-left: .5em; letter-spacing: .04em; }
+
+  /* ── Share button ── */
+  #shareBtn {
+    position: absolute; right: 3.5vmin; bottom: 3.5vmin; z-index: 5;
+    display: flex; align-items: center; gap: 14px;
+    border: 0; border-radius: 999px; padding: 18px 30px 18px 22px;
+    font: 600 clamp(20px, 3vmin, 30px) var(--sans);
+    background: rgba(255,255,255,.92); color: var(--ink);
+    box-shadow: 0 6px 24px rgba(0,0,0,.18);
+  }
+  #shareBtn .dot { width: 22px; height: 22px; border-radius: 50%; border: 4px solid var(--accent); }
+  #shareBtn.prompt { background: var(--accent); color: #fff; animation: breathe 2.6s ease-in-out infinite; }
+  #shareBtn.prompt .dot { border-color: #fff; background: #fff; }
+  @keyframes breathe { 50% { transform: scale(1.05); box-shadow: 0 8px 40px rgba(196,103,58,.55); } }
+
+  /* ── Camera ── */
+  #cameraScreen { background: #000; flex-direction: column; }
+  #cameraScreen video, #cameraScreen .preview-main { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  video.mirror { transform: scaleX(-1); }
+  .cam-top { position: absolute; top: 0; left: 0; right: 0; padding: 4vmin; text-align: center; color: #fff;
+    font: 600 clamp(24px, 4vmin, 40px) var(--serif); text-shadow: 0 2px 12px rgba(0,0,0,.6); }
+  .cam-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 4vmin; display: flex; align-items: center; justify-content: center; gap: 5vmin; }
+  .shutter { width: 128px; height: 128px; border-radius: 50%; border: 8px solid #fff; background: rgba(255,255,255,.25); }
+  .shutter:active { background: rgba(255,255,255,.7); }
+  .big-btn { border: 0; border-radius: 22px; padding: 22px 38px; font: 600 clamp(22px, 3.4vmin, 32px) var(--sans); }
+  .big-btn.primary { background: var(--ok); color: #fff; }
+  .big-btn.ghost { background: rgba(255,255,255,.9); color: var(--ink); }
+  .preview-selfie { position: absolute; top: 4vmin; left: 4vmin; width: 26vmin; aspect-ratio: 3/4; object-fit: cover; border-radius: 18px; border: 4px solid #fff; }
+  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .flash.go { animation: flash .5s ease; }
+  @keyframes flash { 0% { opacity: .9 } 100% { opacity: 0 } }
+
+  /* ── Message / setup ── */
+  .center { flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 3vmin; padding: 6vmin; }
+  .center h1 { font-family: var(--serif); font-size: clamp(34px, 6vmin, 64px); margin: 0; }
+  .center p { font-size: clamp(20px, 3vmin, 30px); color: var(--ink-soft); margin: 0; max-width: 34ch; }
+  .field { display: flex; flex-direction: column; gap: 8px; width: min(480px, 90%); text-align: left; }
+  .field label { font-weight: 600; font-size: 18px; }
+  .field input { font: 22px var(--sans); padding: 16px 18px; border-radius: 14px; border: 2px solid var(--mat-2); background: #fff; color: var(--ink); }
+  .note { font-size: 15px !important; }
+  .spinner { width: 54px; height: 54px; border-radius: 50%; border: 6px solid var(--mat-2); border-top-color: var(--accent); animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg) } }
+
+  /* hidden settings hotspot: press and hold top-right corner for 2s */
+  #hotspot { position: fixed; top: 0; right: 0; width: 80px; height: 80px; z-index: 20; }
+  .demo-tag { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; font-size: 13px; background: rgba(0,0,0,.55);
+    color: #fff; padding: 4px 12px; border-radius: 99px; }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div id="demoTag" class="demo-tag" hidden>Local demo mode</div>
+
+  <!-- Setup (first run only) -->
+  <section id="setupScreen" class="screen center">
+    <h1>Set up this frame</h1>
+    <p>Use the same family code as the family app.</p>
+    <div class="field"><label for="elderName">Who lives here?</label><input id="elderName" placeholder="Grandma" autocomplete="off"></div>
+    <div class="field"><label for="familyCode">Family code</label><input id="familyCode" placeholder="e.g. somchai-family" autocomplete="off" autocapitalize="none"></div>
+    <button id="setupSave" class="big-btn primary">Start</button>
+    <p class="note">To change this later, press and hold the top-right corner of the screen.</p>
+  </section>
+
+  <!-- Tap to begin (needed for sound + keep-awake) -->
+  <section id="startScreen" class="screen center">
+    <h1>Good day</h1>
+    <p>Tap anywhere to start the frame.</p>
+  </section>
+
+  <!-- Idle: clock -->
+  <section id="clockScreen" class="screen">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <circle cx="100" cy="100" r="96" fill="#fffaf2" stroke="#d9c8ae" stroke-width="3"/>
+      <g id="ticks"></g>
+      <line id="hHand" x1="100" y1="100" x2="100" y2="52" stroke="#2e241c" stroke-width="7" stroke-linecap="round"/>
+      <line id="mHand" x1="100" y1="100" x2="100" y2="30" stroke="#2e241c" stroke-width="4.5" stroke-linecap="round"/>
+      <line id="sHand" x1="100" y1="114" x2="100" y2="24" stroke="#c4673a" stroke-width="1.8" stroke-linecap="round"/>
+      <circle cx="100" cy="100" r="5" fill="#c4673a"/>
+    </svg>
+    <div class="words">
+      <p class="greeting" id="greeting">Good morning</p>
+      <p class="date" id="dateLine"></p>
+      <p class="status-chip" id="statusChip"></p>
+    </div>
+  </section>
+
+  <!-- A family photo -->
+  <section id="photoScreen" class="screen">
+    <div class="photo-bg" id="photoBg"></div>
+    <img class="photo-main" id="photoMain" alt="">
+    <img class="photo-selfie" id="photoSelfie" alt="">
+    <div class="photo-caption">
+      <p class="who" id="photoWho"></p>
+      <p class="what" id="photoWhat"></p>
+    </div>
+  </section>
+
+  <!-- Camera / preview -->
+  <section id="cameraScreen" class="screen">
+    <video id="video" playsinline muted autoplay></video>
+    <img id="previewMain" class="preview-main" alt="" hidden>
+    <img id="previewSelfie" class="preview-selfie" alt="" hidden>
+    <div class="flash" id="flash"></div>
+    <div class="cam-top" id="camTitle">Show your family your moment</div>
+    <div class="cam-bottom" id="camShoot">
+      <button class="big-btn ghost" id="camCancel">Cancel</button>
+      <button class="shutter" id="shutter" aria-label="Take photo"></button>
+      <span style="width:140px"></span>
+    </div>
+    <div class="cam-bottom" id="camConfirm" hidden>
+      <button class="big-btn ghost" id="retake">Try again</button>
+      <button class="big-btn primary" id="send">Send to family</button>
+    </div>
+  </section>
+
+  <!-- Messages: sending / sent / error -->
+  <section id="msgScreen" class="screen center">
+    <div class="spinner" id="msgSpinner"></div>
+    <h1 id="msgTitle">Sending…</h1>
+    <p id="msgText"></p>
+  </section>
+
+  <button id="shareBtn" hidden><span class="dot"></span><span id="shareLabel">Share my moment</span></button>
+</div>
+<div id="hotspot"></div>
+
+<script type="module">
+import {
+  IS_DEMO, createStore, getSetting, setSetting, currentPrompt, isLateNow, isToday,
+  DualCamera, formatTime, timeAgo, chime, unlockAudio, sleep,
+} from "./shared.js";
+
+const $ = (id) => document.getElementById(id);
+const screens = ["setupScreen", "startScreen", "clockScreen", "photoScreen", "cameraScreen", "msgScreen"];
+let current = null;
+function show(id) {
+  if (current === id) return;
+  current = id;
+  screens.forEach((s) => $(s).classList.toggle("show", s === id));
+  $("shareBtn").hidden = !(id === "clockScreen" || id === "photoScreen");
+}
+
+// ── settings: URL params win (handy for a bookmark like frame.html?code=abc&name=Grandma)
+const params = new URLSearchParams(location.search);
+if (params.get("code")) setSetting("frame_code", params.get("code"));
+if (params.get("name")) setSetting("frame_name", params.get("name"));
+let code = getSetting("frame_code");
+let elderName = getSetting("frame_name", "Grandma");
+
+let store, posts = [];
+let spotlight = null;      // a newly-arrived photo shown right away
+let spotlightUntil = 0;
+let rotation = [];         // [ "clock", post, post, ... ]
+let rotIndex = 0, rotNextAt = 0;
+let busy = false;          // camera / sending in progress
+let lastPromptAt = 0;
+
+$("demoTag").hidden = !IS_DEMO;
+
+// ── Setup ──
+function openSetup() {
+  $("elderName").value = elderName;
+  $("familyCode").value = code;
+  show("setupScreen");
+}
+$("setupSave").onclick = () => {
+  const c = $("familyCode").value.trim();
+  if (!c) { $("familyCode").focus(); return; }
+  setSetting("frame_code", c);
+  setSetting("frame_name", $("elderName").value.trim() || "Grandma");
+  location.href = location.pathname; // reload cleanly
+};
+let holdTimer;
+$("hotspot").addEventListener("pointerdown", () => { holdTimer = setTimeout(openSetup, 2000); });
+["pointerup", "pointerleave", "pointercancel"].forEach((e) => $("hotspot").addEventListener(e, () => clearTimeout(holdTimer)));
+
+// ── Clock ──
+(function buildTicks() {
+  const g = $("ticks");
+  for (let i = 0; i < 60; i++) {
+    const big = i % 5 === 0;
+    const a = (i * 6) * Math.PI / 180;
+    const r1 = big ? 80 : 86, r2 = 91;
+    const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    l.setAttribute("x1", 100 + r1 * Math.sin(a)); l.setAttribute("y1", 100 - r1 * Math.cos(a));
+    l.setAttribute("x2", 100 + r2 * Math.sin(a)); l.setAttribute("y2", 100 - r2 * Math.cos(a));
+    l.setAttribute("stroke", big ? "#2e241c" : "#c9b89d");
+    l.setAttribute("stroke-width", big ? 3.2 : 1.4);
+    l.setAttribute("stroke-linecap", "round");
+    g.appendChild(l);
+  }
+})();
+function updateClock() {
+  const d = new Date();
+  const s = d.getSeconds(), m = d.getMinutes() + s / 60, h = (d.getHours() % 12) + m / 60;
+  $("sHand").setAttribute("transform", `rotate(${s * 6} 100 100)`);
+  $("mHand").setAttribute("transform", `rotate(${m * 6} 100 100)`);
+  $("hHand").setAttribute("transform", `rotate(${h * 30} 100 100)`);
+  const hr = d.getHours();
+  const part = hr < 12 ? "Good morning" : hr < 17 ? "Good afternoon" : "Good evening";
+  $("greeting").textContent = `${part}, ${elderName}`;
+  $("dateLine").textContent = d.toLocaleDateString("en-US", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const mine = posts.find((p) => p.kind === "photo" && p.role === "elder" && isToday(p.created_at));
+  $("statusChip").textContent = mine ? `✓ You shared a moment at ${formatTime(mine.created_at)}` : "";
+}
+
+// ── Photo display ──
+function renderPhoto(p, isNew) {
+  $("photoMain").src = p.main_url;
+  $("photoBg").style.backgroundImage = `url("${p.main_url}")`;
+  $("photoSelfie").hidden = !p.selfie_url;
+  if (p.selfie_url) $("photoSelfie").src = p.selfie_url;
+  $("photoWho").innerHTML = "";
+  $("photoWho").append(p.author || "Family");
+  if (isNew) { const b = document.createElement("span"); b.className = "new-badge"; b.textContent = "NEW"; $("photoWho").append(b); }
+  $("photoWhat").textContent = [formatTime(p.created_at), p.caption].filter(Boolean).join("  ·  ");
+}
+
+function familyPhotos() {
+  const dayAgo = Date.now() - 24 * 3600 * 1000;
+  return posts.filter((p) => p.kind === "photo" && p.role === "family" && p.main_url && new Date(p.created_at) > dayAgo).slice(0, 6);
+}
+function rebuildRotation() {
+  rotation = ["clock", ...familyPhotos()];
+  if (rotIndex >= rotation.length) rotIndex = 0;
+}
+
+// Main loop: one thing on screen at a time.
+function tick() {
+  updateClock();
+  updatePromptButton();
+  if (busy || current === "setupScreen" || current === "startScreen") return;
+
+  const now = Date.now();
+  if (spotlight && now < spotlightUntil) {
+    if (current !== "photoScreen" || $("photoMain").dataset.id !== spotlight.id) {
+      renderPhoto(spotlight, true); $("photoMain").dataset.id = spotlight.id; show("photoScreen");
+    }
+    return;
+  }
+  spotlight = null;
+  if (now >= rotNextAt) {
+    rotIndex = (rotIndex + 1) % rotation.length;
+    const item = rotation[rotIndex];
+    if (item === "clock") { show("clockScreen"); rotNextAt = now + 30000; }
+    else { renderPhoto(item, false); $("photoMain").dataset.id = item.id; show("photoScreen"); rotNextAt = now + 15000; }
+  }
+}
+
+function updatePromptButton() {
+  const p = currentPrompt(code, posts);
+  const sharedSincePrompt = p && posts.some((x) => x.kind === "photo" && x.role === "elder" && new Date(x.created_at) >= p.at);
+  const active = p?.active && !sharedSincePrompt;
+  $("shareBtn").classList.toggle("prompt", !!active);
+  $("shareLabel").textContent = active ? "Time to share your moment!" : "Share my moment";
+  if (active && p.at.getTime() !== lastPromptAt) { lastPromptAt = p.at.getTime(); chime(); }
+}
+
+// ── Camera flow ──
+const cam = new DualCamera($("video"));
+let captured = null;
+
+async function openCamera() {
+  busy = true;
+  captured = null;
+  $("previewMain").hidden = $("previewSelfie").hidden = true;
+  $("video").hidden = false;
+  $("camShoot").hidden = false; $("camConfirm").hidden = true;
+  $("camTitle").textContent = "Point the camera at your moment";
+  show("cameraScreen");
+  try { await cam.open("environment"); }
+  catch (e) { await message("Camera not available", "Please allow camera access in Settings, then try again.", false, 4000); busy = false; rotNextAt = 0; }
+}
+$("shareBtn").onclick = openCamera;
+$("camCancel").onclick = () => { cam.stop(); busy = false; rotNextAt = 0; tick(); };
+$("retake").onclick = openCamera;
+
+$("shutter").onclick = async () => {
+  $("shutter").disabled = true;
+  flash();
+  captured = await cam.captureBoth(() => { $("camTitle").textContent = "Now smile! 😊"; });
+  flash();
+  $("shutter").disabled = false;
+  $("video").hidden = true;
+  $("previewMain").src = URL.createObjectURL(captured.main); $("previewMain").hidden = false;
+  if (captured.selfie) { $("previewSelfie").src = URL.createObjectURL(captured.selfie); $("previewSelfie").hidden = false; }
+  $("camTitle").textContent = "Send this to your family?";
+  $("camShoot").hidden = true; $("camConfirm").hidden = false;
+};
+
+$("send").onclick = async () => {
+  if (!captured) return;
+  show("msgScreen");
+  $("msgSpinner").hidden = false; $("msgTitle").textContent = "Sending…"; $("msgText").textContent = "";
+  try {
+    await store.addPost({ role: "elder", author: elderName, mainBlob: captured.main, selfieBlob: captured.selfie, late: isLateNow(code, posts) });
+    await message("Sent! ❤️", "Your family will see it now.", false, 3500);
+  } catch (e) {
+    console.error(e);
+    await message("Could not send", "Please check the internet and try again.", false, 4000);
+  }
+  busy = false; rotNextAt = 0; tick();
+};
+
+async function message(title, text, spinner, ms) {
+  show("msgScreen");
+  $("msgSpinner").hidden = !spinner; $("msgTitle").textContent = title; $("msgText").textContent = text;
+  await sleep(ms);
+}
+function flash() { const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
+
+// ── Start ──
+async function keepAwake() {
+  try {
+    let lock = await navigator.wakeLock?.request("screen");
+    document.addEventListener("visibilitychange", async () => {
+      if (document.visibilityState === "visible") lock = await navigator.wakeLock?.request("screen");
+    });
+  } catch {}
+}
+
+async function start() {
+  if (!code) return openSetup();
+  show("startScreen");
+  try {
+    store = await createStore(code);
+    posts = await store.list();
+  } catch (e) {
+    console.error(e);
+    $("startScreen").querySelector("p").textContent = "Could not connect. Check config.js and the internet, then reload.";
+    return;
+  }
+  store.subscribe(async (p) => {
+    if (!p) { posts = await store.list(); rebuildRotation(); return; } // demo storage refresh
+    if (posts.some((x) => x.id === p.id)) return;
+    posts = [p, ...posts];
+    rebuildRotation();
+    if (p.kind === "photo" && p.role === "family" && !busy) {
+      spotlight = p; spotlightUntil = Date.now() + 60000; chime();
+    }
+    tick();
+  });
+  rebuildRotation();
+  $("startScreen").addEventListener("click", () => {
+    unlockAudio(); keepAwake();
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    rotIndex = -1; rotNextAt = 0;
+    current = null; show("clockScreen"); tick();
+  }, { once: true });
+  setInterval(tick, 1000);
+}
+start();
+</script>
+</body>
+</html>

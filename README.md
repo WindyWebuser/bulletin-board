@@ -1,0 +1,69 @@
+# Bulletin Board: BeReal for Elders (prototype)
+
+One web app with two views:
+
+| Page | Runs on | What it does |
+|---|---|---|
+| `frame.html` | iPad inside the wooden frame | Shows one large thing at a time: an analog clock and date when idle, or the newest family photo (with a soft chime). Has one big **Share my moment** button, which glows when the daily BeReal window opens. |
+| `family.html` | Family members' phones | Daily "⚡ Time to BeReal" window with a countdown. Takes a back photo plus a selfie and sends both to the frame. Shows a feed and a "Grandma checked in ✓" card. |
+
+Both directions work: family posts appear on the frame, and the elder's posts appear in the family feed.
+
+## How it works
+
+```
+ Family phone ──photo──▶  Supabase  ──realtime──▶  iPad frame
+ (family.html)  ◀──────  (database +  ◀──photo───  (frame.html)
+                          storage)
+```
+
+- **Front end:** plain HTML, CSS and JavaScript modules. No build step, so any static host works.
+- **Backend:** [Supabase](https://supabase.com) free tier. A `posts` table stores who posted and when, Storage holds the photos, and Realtime pushes new posts to every device instantly.
+- **Daily prompt:** each family gets one random time per day between 10:00 and 19:00. Every device computes the same time from the family code and date, so no server-side scheduler is needed. Anyone can also press **Send BeReal prompt now** in the family app settings, which is handy for demos.
+- **Camera:** the browser camera API (`getUserMedia`). It takes the back camera photo, flips to the front camera, and takes the selfie.
+
+## 1. Try it right now (local demo mode, no setup)
+
+With `config.js` empty, the app runs in **demo mode**: data is stored in this browser only, and tabs on the same computer sync with each other.
+
+```bash
+cd "/Users/wind/Documents/PTK PJ1/bulletin-board" && python3 -m http.server 8000
+```
+
+Open http://localhost:8000/frame.html and http://localhost:8000/family.html in two windows side by side, and use the same family code in both.
+
+## 2. Real multi-device version (Supabase, about 10 minutes)
+
+1. Create a free project at supabase.com.
+2. Go to **SQL Editor**, paste the contents of `supabase/schema.sql`, and click **Run**.
+3. Go to **Project Settings → API** and copy the **Project URL** and the **anon public** key into `config.js`.
+4. Deploy the folder over **https** (the camera only works on https or localhost):
+   - **Netlify Drop** is the easiest: go to app.netlify.com/drop and drag the `bulletin-board` folder in, and you get a URL right away.
+   - Alternatives: Vercel, GitHub Pages, or Cloudflare Pages.
+
+## 3. Set up the devices
+
+- **Family phones:** open `https://<your-site>/family.html` and enter your name and the family code. In Settings, tap **Copy frame link**.
+- **iPad:** open the frame link in Safari, then **Share → Add to Home Screen**, and launch it from the home screen to get full screen. Tap once to start, which enables the sound and keeps the screen awake.
+  - Turn on **Settings → Accessibility → Guided Access** to lock the iPad to the frame app.
+  - Set **Settings → Display & Brightness → Auto-Lock → Never**.
+  - To change the frame's name or family code, press and hold the top-right corner for 2 seconds.
+
+## Prototype limits (by design, for now)
+
+- **No accounts.** Anyone who knows a family code can see and post to it. Add Supabase Auth before using this with real families.
+- **Notifications** only show while the family app is open. On iPhone, the page has to be added to the Home Screen and the user has to tap "Turn on notifications". True background push needs a small server (Web Push and a Supabase Edge Function). That's a good next step.
+- **Not built yet:** gentle reminders (medicine, water), bulletin or community posts, more decoration themes, and wake-on-motion. The frame's rotation (clock, then photos) is where those screens would slot in later.
+
+## Files
+
+```
+index.html          landing page (choose frame / family)
+frame.html          iPad frame view
+family.html         family phone view
+shared.js           data store (Supabase or local demo), prompt timing, camera, helpers
+config.js           ← your Supabase URL and key go here
+supabase/schema.sql database, storage bucket and access rules
+manifest-*.json     "Add to Home Screen" app settings
+icon.svg            app icon
+```

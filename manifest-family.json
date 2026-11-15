@@ -1,0 +1,3 @@
+{ "name": "Bulletin Board Family", "short_name": "Family", "start_url": "family.html", "display": "standalone",
+  "background_color": "#14100d", "theme_color": "#14100d",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }] }

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulletin Board</title>
+<link rel="icon" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --bg: #faf6f0; --card: #fff; --ink: #231c16; --soft: #77685a; --line: #ece3d6; --accent: #c4673a; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #14100d; --card: #1f1915; --ink: #f4ece2; --soft: #a7988a; --line: #2f2721; } }
+  :root[data-theme="dark"] { --bg: #14100d; --card: #1f1915; --ink: #f4ece2; --soft: #a7988a; --line: #2f2721; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 "Inter", system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 48px 16px; }
+  h1 { font: 600 clamp(32px, 6vw, 48px) "Fraunces", Georgia, serif; margin: 0 0 8px; }
+  p.lead { color: var(--soft); font-size: 18px; margin: 0 0 32px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+  a.card { display: block; text-decoration: none; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 24px; }
+  a.card:hover { border-color: var(--accent); }
+  .card h2 { margin: 8px 0 6px; font-size: 20px; }
+  .card p { margin: 0; color: var(--soft); }
+  .emoji { font-size: 34px; }
+  .tip { margin-top: 32px; color: var(--soft); font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Bulletin Board</h1>
+  <p class="lead">A daily, BeReal-style photo check-in between elders and their family. Pick the device you're on.</p>
+  <div class="grid">
+    <a class="card" href="frame.html"><div class="emoji">🖼️</div><h2>iPad frame</h2><p>For the elder's home. Shows family photos and a clock, and has one big button to share a moment.</p></a>
+    <a class="card" href="family.html"><div class="emoji">📱</div><h2>Family app</h2><p>For children and grandchildren. Get the daily prompt, post your moment, see grandma's check-in.</p></a>
+  </div>
+  <p class="tip">Use the same family code on both. On iPad/iPhone, open in Safari → Share → "Add to Home Screen" for a full-screen app.</p>
+</main>
+</body>
+</html>

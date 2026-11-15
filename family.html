@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Family">
+<meta name="theme-color" content="#14100d">
+<link rel="manifest" href="manifest-family.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>Bulletin Board Family</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #faf6f0; --card: #ffffff; --ink: #231c16; --ink-soft: #77685a; --line: #ece3d6;
+    --accent: #c4673a; --accent-ink: #fff; --ok: #3f7d58; --ok-soft: #e3f0e7; --warn-soft: #fbeee3;
+    --serif: "Fraunces", Georgia, serif; --sans: "Inter", system-ui, -apple-system, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #14100d; --card: #1f1915; --ink: #f4ece2; --ink-soft: #a7988a; --line: #2f2721;
+      --ok-soft: #1d2f24; --warn-soft: #33241a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #14100d; --card: #1f1915; --ink: #f4ece2; --ink-soft: #a7988a; --line: #2f2721;
+    --ok-soft: #1d2f24; --warn-soft: #33241a;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 var(--sans); }
+  .wrap { max-width: 560px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 120px); }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 6px 0 14px; }
+  header h1 { font: 600 24px var(--serif); margin: 0; }
+  header .code { font-size: 13px; color: var(--ink-soft); }
+  .icon-btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); width: 42px; height: 42px; border-radius: 12px; font-size: 20px; }
+  button { font-family: var(--sans); cursor: pointer; }
+
+  .banner { border-radius: 18px; padding: 16px 18px; margin-bottom: 12px; display: flex; align-items: center; gap: 14px; }
+  .banner.live { background: var(--accent); color: var(--accent-ink); }
+  .banner.idle { background: var(--card); border: 1px solid var(--line); color: var(--ink-soft); }
+  .banner .big { font-weight: 700; font-size: 18px; color: inherit; }
+  .banner .count { font: 700 28px var(--sans); font-variant-numeric: tabular-nums; margin-left: auto; }
+
+  .elder { display: flex; gap: 14px; align-items: center; border-radius: 18px; padding: 14px; margin-bottom: 18px; }
+  .elder.ok { background: var(--ok-soft); }
+  .elder.wait { background: var(--warn-soft); }
+  .elder img { width: 64px; height: 64px; border-radius: 14px; object-fit: cover; flex: none; }
+  .elder .ph { width: 64px; height: 64px; border-radius: 14px; flex: none; display: grid; place-items: center; font-size: 30px; background: var(--card); }
+  .elder strong { display: block; font-size: 17px; }
+  .elder span { color: var(--ink-soft); font-size: 14px; }
+
+  .feed { display: flex; flex-direction: column; gap: 22px; }
+  .post { background: var(--card); border: 1px solid var(--line); border-radius: 20px; overflow: hidden; }
+  .post.from-elder { border: 2px solid var(--ok); }
+  .post-head { display: flex; align-items: baseline; gap: 8px; padding: 12px 14px; }
+  .post-head b { font-size: 16px; }
+  .post-head small { color: var(--ink-soft); }
+  .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; letter-spacing: .03em; }
+  .tag.late { background: var(--warn-soft); color: var(--accent); }
+  .tag.elder { background: var(--ok-soft); color: var(--ok); }
+  .shot { position: relative; aspect-ratio: 3/4; background: #000; }
+  .shot > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .shot .inset { position: absolute; top: 12px; left: 12px; width: 30%; height: auto; aspect-ratio: 3/4; border-radius: 12px; border: 3px solid #000; object-fit: cover; }
+  .caption { padding: 10px 14px 14px; }
+  .empty { text-align: center; color: var(--ink-soft); padding: 40px 10px; }
+
+  .fab { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom) + 22px);
+    width: 84px; height: 84px; border-radius: 50%; border: 6px solid var(--ink); background: transparent; z-index: 10; }
+  .fab::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--ink); }
+  .fab.live { border-color: var(--accent); }
+  .fab.live::after { background: var(--accent); }
+
+  /* full-screen layers */
+  .layer { position: fixed; inset: 0; z-index: 30; display: none; }
+  .layer.show { display: block; }
+  #cam { background: #000; color: #fff; }
+  #cam video, #cam .pv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #cam video.mirror { transform: scaleX(-1); }
+  #cam .pv-selfie { position: absolute; top: calc(env(safe-area-inset-top) + 70px); left: 16px; width: 32%; aspect-ratio: 3/4; object-fit: cover; border-radius: 14px; border: 3px solid #000; }
+  .cam-top { position: absolute; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 14px) 16px 14px; display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(rgba(0,0,0,.55), transparent); font-weight: 600; }
+  .cam-top button { background: rgba(255,255,255,.15); color: #fff; border: 0; padding: 8px 14px; border-radius: 99px; font-size: 15px; }
+  .cam-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 16px calc(env(safe-area-inset-bottom) + 24px); background: linear-gradient(transparent, rgba(0,0,0,.65)); }
+  .shutter { display: block; margin: 0 auto; width: 84px; height: 84px; border-radius: 50%; border: 6px solid #fff; background: transparent; }
+  .shutter:active { background: rgba(255,255,255,.5); }
+  .send-row { display: flex; gap: 10px; }
+  .send-row input { flex: 1; min-width: 0; font: 16px var(--sans); padding: 14px; border-radius: 14px; border: 0; }
+  .btn { border: 0; border-radius: 14px; padding: 14px 18px; font-weight: 600; font-size: 16px; }
+  .btn.primary { background: var(--accent); color: #fff; }
+  .btn.secondary { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+  .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  .flash.go { animation: flash .45s ease; }
+  @keyframes flash { 0% { opacity: .9 } 100% { opacity: 0 } }
+
+  #sheet { background: rgba(0,0,0,.45); }
+  .sheet-body { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg); border-radius: 22px 22px 0 0;
+    padding: 22px 16px calc(env(safe-area-inset-bottom) + 22px); max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; max-height: 90vh; overflow: auto; }
+  .sheet-body h2 { margin: 0; font: 600 22px var(--serif); }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { font-weight: 600; font-size: 14px; }
+  .field input { font: 16px var(--sans); padding: 13px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); width: 100%; }
+  .hint { color: var(--ink-soft); font-size: 13px; margin: 0; word-break: break-all; }
+  .linkbox { background: var(--card); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13px; word-break: break-all; }
+
+  .toast { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 12px); transform: translate(-50%, -150%); transition: transform .35s ease;
+    background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 14px; font-weight: 600; z-index: 50; max-width: calc(100% - 32px); }
+  .toast.show { transform: translate(-50%, 0); }
+  .demo { font-size: 12px; background: var(--warn-soft); color: var(--accent); padding: 4px 10px; border-radius: 99px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Bulletin Board</h1>
+      <div class="code" id="codeLine"></div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <span class="demo" id="demoTag" hidden>Demo</span>
+      <button class="icon-btn" id="openSettings" aria-label="Settings">⚙︎</button>
+    </div>
+  </header>
+
+  <div id="banner" class="banner idle"></div>
+  <div id="elderCard" class="elder wait"></div>
+  <div class="feed" id="feed"></div>
+</div>
+
+<button class="fab" id="fab" aria-label="Take your BeReal"></button>
+
+<!-- Camera -->
+<div class="layer" id="cam">
+  <video id="video" playsinline muted autoplay></video>
+  <img class="pv" id="pvMain" alt="" hidden>
+  <img class="pv-selfie" id="pvSelfie" alt="" hidden>
+  <div class="flash" id="flash"></div>
+  <div class="cam-top"><button id="camClose">Cancel</button><span id="camTitle">Your moment</span><span style="width:70px"></span></div>
+  <div class="cam-bottom" id="camShoot"><button class="shutter" id="shutter" aria-label="Take photo"></button></div>
+  <div class="cam-bottom" id="camSend" hidden>
+    <div class="send-row">
+      <button class="btn secondary" id="retake">Retake</button>
+      <input id="caption" placeholder="Add a caption (optional)" maxlength="80">
+      <button class="btn primary" id="send">Send</button>
+    </div>
+  </div>
+</div>
+
+<!-- Settings / setup -->
+<div class="layer" id="sheet">
+  <div class="sheet-body">
+    <h2 id="sheetTitle">Settings</h2>
+    <div class="field"><label for="myName">Your name</label><input id="myName" placeholder="e.g. Richie" autocomplete="off"></div>
+    <div class="field"><label for="famCode">Family code</label><input id="famCode" placeholder="e.g. somchai-family" autocomplete="off" autocapitalize="none"></div>
+    <div class="field"><label for="elderNameIn">Elder's name (as shown in the app)</label><input id="elderNameIn" placeholder="Grandma" autocomplete="off"></div>
+    <button class="btn primary" id="saveSettings">Save</button>
+    <div id="extra">
+      <p class="hint" style="margin-bottom:6px">Link to open on the iPad frame:</p>
+      <div class="linkbox" id="frameLink"></div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+        <button class="btn secondary" id="copyLink">Copy frame link</button>
+        <button class="btn secondary" id="promptNow">Send BeReal prompt now</button>
+        <button class="btn secondary" id="notifBtn">Turn on notifications</button>
+      </div>
+      <p class="hint" style="margin-top:10px">"Send BeReal prompt now" opens the sharing window for everyone, which helps when demoing.</p>
+    </div>
+    <button class="btn secondary" id="closeSettings">Close</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import {
+  IS_DEMO, createStore, getSetting, setSetting, currentPrompt, scheduledPromptTime, isLateNow, isToday,
+  DualCamera, formatTime, timeAgo, chime, unlockAudio,
+} from "./shared.js";
+
+const $ = (id) => document.getElementById(id);
+let myName = getSetting("fam_name");
+let code = getSetting("fam_code", new URLSearchParams(location.search).get("code") || "");
+let elderName = getSetting("fam_elder", "Grandma");
+let store, posts = [], feedKey = "";
+$("demoTag").hidden = !IS_DEMO;
+document.addEventListener("pointerdown", unlockAudio, { once: true });
+
+// ── settings sheet ──
+function frameURL() {
+  const u = new URL("frame.html", location.href);
+  u.search = new URLSearchParams({ code, name: elderName }).toString();
+  return u.toString();
+}
+function openSheet(first = false) {
+  $("sheetTitle").textContent = first ? "Welcome! Set up your family" : "Settings";
+  $("myName").value = myName; $("famCode").value = code; $("elderNameIn").value = elderName;
+  $("extra").hidden = first;
+  $("closeSettings").hidden = first;
+  $("frameLink").textContent = frameURL();
+  $("sheet").classList.add("show");
+}
+$("openSettings").onclick = () => openSheet(false);
+$("closeSettings").onclick = () => $("sheet").classList.remove("show");
+$("saveSettings").onclick = () => {
+  const n = $("myName").value.trim(), c = $("famCode").value.trim();
+  if (!n) return $("myName").focus();
+  if (!c) return $("famCode").focus();
+  const codeChanged = c.toLowerCase() !== code.toLowerCase();
+  setSetting("fam_name", n); setSetting("fam_code", c); setSetting("fam_elder", $("elderNameIn").value.trim() || "Grandma");
+  if (codeChanged || !store) location.reload();
+  myName = n; elderName = getSetting("fam_elder");
+  $("sheet").classList.remove("show"); render();
+};
+$("copyLink").onclick = async () => {
+  try { await navigator.clipboard.writeText(frameURL()); toast("Frame link copied"); } catch { toast("Long-press the link to copy it"); }
+};
+$("promptNow").onclick = async () => {
+  try { await store.addPost({ kind: "prompt", role: "family", author: myName }); toast("BeReal prompt sent to everyone"); $("sheet").classList.remove("show"); }
+  catch (e) { console.error(e); toast("Could not send the prompt"); }
+};
+$("notifBtn").onclick = async () => {
+  if (!("Notification" in window)) return toast("On iPhone: add this page to your Home Screen first");
+  const r = await Notification.requestPermission();
+  toast(r === "granted" ? "Notifications on" : "Notifications blocked");
+};
+
+// ── rendering ──
+function render() {
+  $("codeLine").textContent = `Family: ${code}`;
+
+  // Prompt banner
+  const p = currentPrompt(code, posts);
+  const iPosted = p && posts.some((x) => x.kind === "photo" && x.author === myName && x.role === "family" && new Date(x.created_at) >= p.at);
+  const b = $("banner");
+  if (p?.active && !iPosted) {
+    const left = Math.max(0, Math.round((p.endsAt - Date.now()) / 1000));
+    b.className = "banner live";
+    b.innerHTML = `<div><div class="big">⚡ Time to BeReal</div><div>Share what you're doing right now</div></div><div class="count">${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}</div>`;
+    $("fab").classList.add("live");
+  } else {
+    $("fab").classList.remove("live");
+    b.className = "banner idle";
+    const sched = scheduledPromptTime(code);
+    if (p) b.innerHTML = `<div>${iPosted ? "✓ You shared today's moment." : "You missed today's window, but you can still post (it will show as late)."}<br><small>Today's BeReal was at ${formatTime(p.at)}</small></div>`;
+    else b.innerHTML = `<div>Today's BeReal will arrive at a surprise time.<br><small>Stay tuned 📷</small></div>`;
+  }
+
+  // Elder status
+  const elderToday = posts.find((x) => x.kind === "photo" && x.role === "elder" && isToday(x.created_at));
+  const ec = $("elderCard");
+  ec.className = "elder " + (elderToday ? "ok" : "wait");
+  ec.innerHTML = "";
+  if (elderToday?.main_url) { const img = new Image(); img.src = elderToday.main_url; img.alt = ""; ec.append(img); }
+  else { const d = document.createElement("div"); d.className = "ph"; d.textContent = elderToday ? "✓" : "☕"; ec.append(d); }
+  const txt = document.createElement("div");
+  const strong = document.createElement("strong");
+  const span = document.createElement("span");
+  if (elderToday) { strong.textContent = `${elderToday.author} checked in ✓`; span.textContent = `Shared a moment at ${formatTime(elderToday.created_at)}`; }
+  else { strong.textContent = `${elderName} hasn't shared yet today`; span.textContent = "Post your moment, it shows up on their frame."; }
+  txt.append(strong, span); ec.append(txt);
+
+  // Feed (only rebuilt when the posts change, so images don't flicker)
+  const photos = posts.filter((x) => x.kind === "photo" && x.main_url);
+  const key = photos.map((x) => x.id).join(",") + "|" + Math.floor(Date.now() / 60000);
+  if (key === feedKey) return;
+  feedKey = key;
+  const feed = $("feed");
+  feed.innerHTML = "";
+  if (!photos.length) { feed.innerHTML = `<div class="empty">No moments yet. Tap the big button below to share the first one.</div>`; return; }
+  for (const x of photos) feed.append(postCard(x));
+}
+
+function postCard(x) {
+  const el = document.createElement("article");
+  el.className = "post" + (x.role === "elder" ? " from-elder" : "");
+  const head = document.createElement("div"); head.className = "post-head";
+  const name = document.createElement("b"); name.textContent = x.author || "Someone";
+  const when = document.createElement("small"); when.textContent = timeAgo(x.created_at);
+  head.append(name, when);
+  if (x.role === "elder") head.insertAdjacentHTML("beforeend", `<span class="tag elder">FRAME</span>`);
+  if (x.late) head.insertAdjacentHTML("beforeend", `<span class="tag late">LATE</span>`);
+  const shot = document.createElement("div"); shot.className = "shot";
+  const main = new Image(); main.src = x.main_url; main.alt = `Photo from ${x.author}`; main.loading = "lazy";
+  shot.append(main);
+  if (x.selfie_url) {
+    const inset = new Image(); inset.src = x.selfie_url; inset.className = "inset"; inset.alt = "";
+    inset.onclick = () => { const t = main.src; main.src = inset.src; inset.src = t; }; // tap to swap, BeReal style
+    shot.append(inset);
+  }
+  el.append(head, shot);
+  if (x.caption) { const c = document.createElement("div"); c.className = "caption"; c.textContent = x.caption; el.append(c); }
+  return el;
+}
+
+// ── camera ──
+const cam = new DualCamera($("video"));
+let captured = null;
+async function openCam() {
+  captured = null;
+  $("pvMain").hidden = $("pvSelfie").hidden = true; $("video").hidden = false;
+  $("camShoot").hidden = false; $("camSend").hidden = true; $("caption").value = "";
+  $("camTitle").textContent = "Your moment";
+  $("cam").classList.add("show");
+  try { await cam.open("environment"); }
+  catch (e) { console.error(e); closeCam(); toast("Camera blocked. Allow camera access, and use https."); }
+}
+function closeCam() { cam.stop(); $("cam").classList.remove("show"); }
+$("fab").onclick = openCam;
+$("camClose").onclick = closeCam;
+$("retake").onclick = openCam;
+$("shutter").onclick = async () => {
+  $("shutter").disabled = true; flash();
+  captured = await cam.captureBoth(() => { $("camTitle").textContent = "Selfie! 😄"; });
+  flash(); $("shutter").disabled = false;
+  $("video").hidden = true;
+  $("pvMain").src = URL.createObjectURL(captured.main); $("pvMain").hidden = false;
+  if (captured.selfie) { $("pvSelfie").src = URL.createObjectURL(captured.selfie); $("pvSelfie").hidden = false; }
+  $("camTitle").textContent = "Looks good?";
+  $("camShoot").hidden = true; $("camSend").hidden = false;
+};
+$("send").onclick = async () => {
+  if (!captured) return;
+  $("send").disabled = true; $("send").textContent = "Sending…";
+  try {
+    await store.addPost({ role: "family", author: myName, caption: $("caption").value.trim(),
+      mainBlob: captured.main, selfieBlob: captured.selfie, late: isLateNow(code, posts) });
+    closeCam(); toast(`Sent to ${elderName}'s frame ❤️`);
+  } catch (e) { console.error(e); toast("Upload failed, please try again"); }
+  $("send").disabled = false; $("send").textContent = "Send";
+};
+function flash() { const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
+
+// ── notifications ──
+let toastTimer;
+function toast(msg) {
+  const t = $("toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 3200);
+}
+function notify(title, body) {
+  chime(); toast(title);
+  try { if (document.hidden && Notification.permission === "granted") new Notification(title, { body, icon: "icon.svg" }); } catch {}
+}
+let lastPromptAt = 0;
+function checkPrompt() {
+  const p = currentPrompt(code, posts);
+  if (p?.active && p.at.getTime() !== lastPromptAt) {
+    if (lastPromptAt) notify("⚡ Time to BeReal!", "Share what you're doing right now.");
+    lastPromptAt = p.at.getTime();
+  }
+}
+
+// ── start ──
+async function start() {
+  if (!myName || !code) return openSheet(true);
+  try { store = await createStore(code); posts = await store.list(); }
+  catch (e) { console.error(e); $("feed").innerHTML = `<div class="empty">Could not connect. Check config.js and your internet, then reload.</div>`; return; }
+  const p0 = currentPrompt(code, posts); lastPromptAt = p0?.active ? p0.at.getTime() : -1;
+  store.subscribe(async (p) => {
+    if (!p) { posts = await store.list(); render(); return; }
+    if (posts.some((x) => x.id === p.id)) return;
+    posts = [p, ...posts];
+    if (p.kind === "photo" && p.role === "elder") notify(`📷 ${p.author} shared a moment`, "Open to see it.");
+    else if (p.kind === "photo" && p.author !== myName) notify(`${p.author} posted their BeReal`, p.caption || "");
+    checkPrompt(); render();
+  });
+  render();
+  setInterval(() => { checkPrompt(); render(); }, 1000);
+}
+start();
+</script>
+</body>
+</html>
