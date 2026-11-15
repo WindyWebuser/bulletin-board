@@ -62,8 +62,9 @@
   .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; letter-spacing: .03em; }
   .tag.late { background: var(--warn-soft); color: var(--accent); }
   .tag.elder { background: var(--ok-soft); color: var(--ok); }
-  .shot { position: relative; aspect-ratio: 3/4; background: #000; }
-  .shot > img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .shot { position: relative; background: #000; }
+  /* show each photo in its real shape (landscape stays landscape) */
+  .shot > img { width: 100%; height: auto; max-height: 75vh; object-fit: contain; display: block; }
   .shot .inset { position: absolute; top: 12px; left: 12px; width: 30%; height: auto; aspect-ratio: 3/4; border-radius: 12px; border: 3px solid #000; object-fit: cover; }
   .caption { padding: 10px 14px 14px; }
   .empty { text-align: center; color: var(--ink-soft); padding: 40px 10px; }
@@ -79,7 +80,13 @@
   .layer.show { display: block; }
   #cam { background: #000; color: #fff; }
   #cam video, #cam .pv { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  #cam .pv { object-fit: contain; } /* preview shows the whole photo, in its real shape */
   #cam video.mirror { transform: scaleX(-1); }
+  .orient-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 6px; }
+  .orient-chip { display: inline-flex; align-items: center; gap: 8px; background: rgba(0,0,0,.55); padding: 8px 12px; border-radius: 99px; font-weight: 600; font-size: 14px; }
+  .orient-chip .shape { display: inline-block; height: 14px; aspect-ratio: 4 / 3; border: 2px solid #fff; border-radius: 3px; }
+  .rotate-btn { background: rgba(255,255,255,.18); color: #fff; border: 0; padding: 10px 16px; border-radius: 99px; font-size: 15px; font-weight: 600; }
+  .orient-hint { margin: 0 0 10px; font-size: 13px; opacity: .85; }
   #cam .pv-selfie { position: absolute; top: calc(env(safe-area-inset-top) + 70px); left: 16px; width: 32%; aspect-ratio: 3/4; object-fit: cover; border-radius: 14px; border: 3px solid #000; }
   .cam-top { position: absolute; top: 0; left: 0; right: 0; padding: calc(env(safe-area-inset-top) + 14px) 16px 14px; display: flex; align-items: center; justify-content: space-between;
     background: linear-gradient(rgba(0,0,0,.55), transparent); font-weight: 600; }
@@ -149,6 +156,11 @@
     <button class="skip" id="skipSelfie" hidden>Skip selfie</button>
   </div>
   <div class="cam-bottom" id="camSend" hidden>
+    <div class="orient-row">
+      <span class="orient-chip"><span class="shape" id="orientShape"></span><span id="orientText">Landscape</span></span>
+      <button class="rotate-btn" id="rotateBtn">↻ Rotate</button>
+    </div>
+    <p class="orient-hint" id="orientHint"></p>
     <div class="send-row">
       <button class="btn secondary" id="retake">Retake</button>
       <input id="caption" placeholder="Add a caption (optional)" maxlength="80">
@@ -184,7 +196,7 @@
 <script type="module">
 import {
   IS_DEMO, createStore, getSetting, setSetting, currentPrompt, scheduledPromptTime, isLateNow, isToday,
-  DualCamera, formatTime, timeAgo, chime, unlockAudio,
+  DualCamera, formatTime, timeAgo, chime, unlockAudio, rotateBlob, startTiltTracking,
 } from "./shared.js";
 
 const $ = (id) => document.getElementById(id);
@@ -303,7 +315,7 @@ function postCard(x) {
 }
 
 // ── camera ──
-const cam = new DualCamera($("video"));
+const cam = new DualCamera($("video"), { autoRotate: true });
 let captured = null;
 async function openCam() {
   captured = null; stage = "main";
@@ -312,6 +324,10 @@ async function openCam() {
   $("camShoot").hidden = false; $("camSend").hidden = true; $("caption").value = "";
   $("camTitle").textContent = "Your moment";
   $("cam").classList.add("show");
+  // Tilt sensor: lets us turn sideways photos upright. Must start from this tap
+  // (iPhone asks once for "Motion & Orientation" access). If refused, the
+  // Rotate button on the preview still lets you fix it by hand.
+  await startTiltTracking();
   try { await cam.open("environment"); }
   catch (e) { console.error(e); closeCam(); toast("Camera blocked. Allow camera access, and use https."); }
 }
@@ -325,7 +341,7 @@ $("shutter").onclick = async () => {
   $("shutter").disabled = true; flash();
   if (stage === "main") {
     const main = await cam.capture();
-    captured = { main, selfie: null };
+    captured = { main, selfie: null, autoTurned: cam.lastRotation !== 0 };
     // Show the first photo small in the corner while framing the selfie.
     $("pvSelfie").src = URL.createObjectURL(main); $("pvSelfie").hidden = false;
     try {
@@ -340,6 +356,7 @@ $("shutter").onclick = async () => {
     }
   } else {
     captured.selfie = await cam.capture(720);
+    captured.autoTurned ||= cam.lastRotation !== 0;
     showPreview();
   }
   $("shutter").disabled = false;
@@ -349,12 +366,46 @@ $("skipSelfie").onclick = () => showPreview();
 function showPreview() {
   cam.stop();
   $("video").hidden = true;
-  $("pvMain").src = URL.createObjectURL(captured.main); $("pvMain").hidden = false;
-  $("pvSelfie").hidden = !captured.selfie;
-  if (captured.selfie) $("pvSelfie").src = URL.createObjectURL(captured.selfie);
+  captured.mainBase = captured.main; captured.selfieBase = captured.selfie; captured.turn = 0;
+  renderPreview();
   $("camTitle").textContent = "Looks good?";
   $("camShoot").hidden = true; $("camSend").hidden = false;
 }
+
+function setBlobSrc(img, blob) {
+  if (img.dataset.url) URL.revokeObjectURL(img.dataset.url);
+  img.dataset.url = blob ? URL.createObjectURL(blob) : "";
+  if (blob) img.src = img.dataset.url;
+}
+
+// Preview = exactly what gets uploaded, in its real shape, plus a label
+// saying whether the frame will treat it as landscape or portrait.
+function renderPreview() {
+  const main = $("pvMain");
+  main.onload = () => {
+    const w = main.naturalWidth, h = main.naturalHeight;
+    $("orientText").textContent = w > h ? "Landscape" : w < h ? "Portrait" : "Square";
+    $("orientShape").style.aspectRatio = `${w} / ${h}`;
+    $("orientHint").textContent =
+      (captured.autoTurned && !captured.turn ? "Turned upright to match how you held your phone. " : "") +
+      `This is how ${elderName}'s frame will show it. Wrong way up? Tap Rotate.`;
+  };
+  setBlobSrc(main, captured.main); main.hidden = false;
+  setBlobSrc($("pvSelfie"), captured.selfie); $("pvSelfie").hidden = !captured.selfie;
+}
+
+$("rotateBtn").onclick = async () => {
+  if (!captured) return;
+  $("rotateBtn").disabled = true;
+  captured.turn = (captured.turn + 90) % 360;
+  // Rotate from the original each time (no quality loss from repeated turns).
+  [captured.main, captured.selfie] = await Promise.all([
+    rotateBlob(captured.mainBase, captured.turn),
+    rotateBlob(captured.selfieBase, captured.turn),
+  ]);
+  renderPreview();
+  $("rotateBtn").disabled = false;
+};
 $("send").onclick = async () => {
   if (!captured) return;
   $("send").disabled = true; $("send").textContent = "Sending…";

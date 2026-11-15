@@ -171,8 +171,73 @@ export function isLateNow(code, posts) {
 
 // ───────────────────────── camera ─────────────────────────
 
+// ── How the phone is physically held ──
+// With rotation lock on (very common on iPhone), the camera stream stays
+// portrait even when the phone is turned sideways, so a "landscape" photo
+// comes out lying on its side. The tilt sensor tells us how the phone is
+// really held, so we can turn the photo upright before it's uploaded.
+let physAngle = null; // 0 upright · 90 turned left (counter-clockwise) · 180 upside down · 270 turned right
+let tiltListening = false;
+
+function onTilt(e) {
+  if (e.beta == null || e.gamma == null) return;
+  const b = (e.beta * Math.PI) / 180, g = (e.gamma * Math.PI) / 180;
+  // World "up" projected onto the screen (x = right edge, y = top edge).
+  const x = -Math.cos(b) * Math.sin(g), y = Math.sin(b);
+  if (Math.hypot(x, y) < 0.5) return; // phone held nearly flat (e.g. shooting a plate): keep last known
+  const a = ((Math.atan2(x, y) * 180) / Math.PI + 360) % 360;
+  physAngle = (Math.round(a / 90) % 4) * 90;
+}
+
+/** Start reading the tilt sensor. On iPhone this shows a one-time permission
+ *  prompt, so call it straight from a tap (no `await` before it). */
+export async function startTiltTracking() {
+  if (tiltListening) return true;
+  try {
+    if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+      if ((await DeviceOrientationEvent.requestPermission()) !== "granted") return false;
+    }
+    addEventListener("deviceorientation", onTilt);
+    tiltListening = true;
+    return true;
+  } catch { return false; }
+}
+
+/** Clockwise degrees to turn a captured frame so it's upright. Only acts when
+ *  the phone is sideways but the frame came out portrait-shaped. */
+function correctionFor(frameW, frameH) {
+  if (physAngle !== 90 && physAngle !== 270) return 0;
+  if (frameW >= frameH) return 0;            // already landscape → the browser rotated it for us
+  return physAngle === 90 ? 270 : 90;        // turned left → rotate image left; turned right → rotate right
+}
+
+/** Rotate a JPEG blob clockwise by 0/90/180/270 degrees. */
+export function rotateBlob(blob, deg) {
+  deg = ((deg % 360) + 360) % 360;
+  if (!blob || !deg) return Promise.resolve(blob);
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const w = img.naturalWidth, h = img.naturalHeight, swap = deg === 90 || deg === 270;
+      const c = document.createElement("canvas");
+      c.width = swap ? h : w; c.height = swap ? w : h;
+      const ctx = c.getContext("2d");
+      ctx.translate(c.width / 2, c.height / 2);
+      ctx.rotate((deg * Math.PI) / 180);
+      ctx.drawImage(img, -w / 2, -h / 2);
+      URL.revokeObjectURL(img.src);
+      c.toBlob(res, "image/jpeg", 0.9);
+    };
+    img.onerror = rej;
+    img.src = URL.createObjectURL(blob);
+  });
+}
+
 export class DualCamera {
-  constructor(video) { this.video = video; this.stream = null; this.facing = "environment"; }
+  constructor(video, { autoRotate = false } = {}) {
+    this.video = video; this.stream = null; this.facing = "environment";
+    this.autoRotate = autoRotate; this.lastRotation = 0;
+  }
 
   async open(facing = "environment") {
     this.stop();
@@ -190,12 +255,18 @@ export class DualCamera {
   capture(maxSide = 1280) {
     const v = this.video;
     const scale = Math.min(1, maxSide / Math.max(v.videoWidth, v.videoHeight));
+    const w = Math.round(v.videoWidth * scale), h = Math.round(v.videoHeight * scale);
+    const rot = this.autoRotate ? correctionFor(v.videoWidth, v.videoHeight) : 0;
+    this.lastRotation = rot;
+    const swap = rot === 90 || rot === 270;
     const c = document.createElement("canvas");
-    c.width = Math.round(v.videoWidth * scale);
-    c.height = Math.round(v.videoHeight * scale);
+    c.width = swap ? h : w;
+    c.height = swap ? w : h;
     const ctx = c.getContext("2d");
-    if (this.facing === "user") { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
-    ctx.drawImage(v, 0, 0, c.width, c.height);
+    ctx.translate(c.width / 2, c.height / 2);
+    ctx.rotate((rot * Math.PI) / 180);                 // 2nd: turn upright
+    if (this.facing === "user") ctx.scale(-1, 1);      // 1st: mirror the selfie
+    ctx.drawImage(v, -w / 2, -h / 2, w, h);
     return new Promise((res) => c.toBlob(res, "image/jpeg", 0.82));
   }
 
