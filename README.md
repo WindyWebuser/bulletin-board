@@ -62,6 +62,8 @@ index.html          landing page (choose frame / family)
 frame.html          iPad frame view
 family.html         family phone view
 shared.js           data store (Supabase or local demo), prompt timing, camera, helpers
+                    (when you change it, bump the ?v= number where frame.html and
+                    family.html import it, so phones don't mix old and new files)
 config.js           ← your Supabase URL and key go here
 supabase/schema.sql database, storage bucket and access rules
 manifest-*.json     "Add to Home Screen" app settings
