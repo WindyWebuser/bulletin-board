@@ -20,8 +20,10 @@ create index if not exists posts_family_time on public.posts (family_code, creat
 alter table public.posts enable row level security;
 drop policy if exists "prototype read" on public.posts;
 drop policy if exists "prototype insert" on public.posts;
+drop policy if exists "prototype delete" on public.posts;
 create policy "prototype read"   on public.posts for select to anon using (true);
 create policy "prototype insert" on public.posts for insert to anon with check (true);
+create policy "prototype delete" on public.posts for delete to anon using (true);
 
 -- Live updates (frame and phones refresh instantly)
 do $$ begin
@@ -36,3 +38,11 @@ on conflict (id) do update set public = true;
 drop policy if exists "prototype photo upload" on storage.objects;
 create policy "prototype photo upload" on storage.objects
   for insert to anon with check (bucket_id = 'photos');
+
+-- Deleting photo files needs read + delete on the bucket's objects
+drop policy if exists "prototype photo read" on storage.objects;
+create policy "prototype photo read" on storage.objects
+  for select to anon using (bucket_id = 'photos');
+drop policy if exists "prototype photo delete" on storage.objects;
+create policy "prototype photo delete" on storage.objects
+  for delete to anon using (bucket_id = 'photos');

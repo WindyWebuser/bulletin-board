@@ -62,6 +62,9 @@
   .tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; letter-spacing: .03em; }
   .tag.late { background: var(--warn-soft); color: var(--accent); }
   .tag.elder { background: var(--ok-soft); color: var(--ok); }
+  .del-btn { margin-left: auto; align-self: center; border: 0; background: transparent; color: var(--ink-soft);
+    font-size: 14px; font-weight: 600; padding: 6px 10px; border-radius: 99px; }
+  .del-btn:hover, .del-btn:active { background: var(--warn-soft); color: var(--accent); }
   .shot { position: relative; background: #000; }
   /* show each photo in its real shape (landscape stays landscape) */
   .shot > img { width: 100%; height: auto; max-height: 75vh; object-fit: contain; display: block; }
@@ -197,7 +200,7 @@
 import {
   IS_DEMO, createStore, getSetting, setSetting, currentPrompt, scheduledPromptTime, isLateNow, isToday,
   DualCamera, formatTime, timeAgo, chime, unlockAudio, rotateBlob, startTiltTracking,
-} from "./shared.js?v=5";
+} from "./shared.js?v=6";
 
 const $ = (id) => document.getElementById(id);
 let myName = getSetting("fam_name");
@@ -301,6 +304,12 @@ function postCard(x) {
   head.append(name, when);
   if (x.role === "elder") head.insertAdjacentHTML("beforeend", `<span class="tag elder">FRAME</span>`);
   if (x.late) head.insertAdjacentHTML("beforeend", `<span class="tag late">LATE</span>`);
+  if (x.role === "family" && x.author === myName) {   // only your own posts
+    const del = document.createElement("button");
+    del.className = "del-btn"; del.textContent = "Delete";
+    del.onclick = () => deleteMine(x, del);
+    head.append(del);
+  }
   const shot = document.createElement("div"); shot.className = "shot";
   const main = new Image(); main.src = x.main_url; main.alt = `Photo from ${x.author}`; main.loading = "lazy";
   shot.append(main);
@@ -312,6 +321,28 @@ function postCard(x) {
   el.append(head, shot);
   if (x.caption) { const c = document.createElement("div"); c.className = "caption"; c.textContent = x.caption; el.append(c); }
   return el;
+}
+
+// ── delete ──
+async function deleteMine(x, btn) {
+  if (!confirm(`Delete this moment?\n\nIt will be removed from ${elderName}'s frame and from the cloud. This can't be undone.`)) return;
+  btn.disabled = true; btn.textContent = "Deleting…";
+  try {
+    const { filesRemoved } = await store.deletePost(x);
+    removePost(x.id);
+    toast(filesRemoved ? "Deleted from the frame and the cloud" : "Deleted, but the photo files are still in storage");
+  } catch (e) {
+    console.error(e);
+    btn.disabled = false; btn.textContent = "Delete";
+    toast(e.message === "DELETE_NOT_ALLOWED"
+      ? "Deleting isn't switched on yet: run supabase/add-delete.sql in Supabase"
+      : "Couldn't delete, please try again");
+  }
+}
+function removePost(id) {
+  const before = posts.length;
+  posts = posts.filter((p) => p.id !== id);
+  if (posts.length !== before) render();
 }
 
 // ── camera ──
@@ -451,6 +482,7 @@ async function start() {
     else if (p.kind === "photo" && p.author !== myName) notify(`${p.author} posted their BeReal`, p.caption || "");
     checkPrompt(); render();
   });
+  store.onDelete(removePost); // someone (or the frame) deleted a post
   render();
   setInterval(() => { checkPrompt(); render(); }, 1000);
 }

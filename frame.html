@@ -265,6 +265,12 @@
   .v-info span { opacity: .8; font-size: 17px; }
   #viewer .big-btn.plain { background: #3a2f27; color: #fff; }
   #viewerPick.on { background: color-mix(in srgb, var(--accent) 35%, #3a2f27); }
+  .big-btn.danger { background: #9b3b2e; color: #fff; }
+  .confirm { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 24px; background: rgba(0,0,0,.62); }
+  .confirm-card { width: min(580px, 100%); background: var(--panel); color: var(--ink); border-radius: 26px; padding: 34px 30px;
+    text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+  .confirm-card h2 { font: 600 clamp(28px, 4.4vmin, 40px) var(--serif); margin: 0 0 12px; }
+  .confirm-card p { font-size: clamp(18px, 2.8vmin, 24px); color: var(--ink-soft); margin: 0 0 26px; }
 
   /* settings */
   .set-sec { padding: 16px 0; border-top: 1px solid var(--line); }
@@ -394,8 +400,20 @@
     <div class="v-bar">
       <button class="big-btn plain compact" id="viewerBack">‹ Back</button>
       <div class="v-info"><b id="viewerWho"></b><span id="viewerWhen"></span></div>
+      <button class="big-btn danger compact" id="viewerDelete" hidden>Delete</button>
       <button class="big-btn plain compact" id="viewerPick">✓ In slideshow</button>
       <button class="big-btn primary compact" id="viewerShow">Show on frame now</button>
+    </div>
+    <!-- "Are you sure?" for deleting your own photo -->
+    <div class="confirm" id="delConfirm" hidden>
+      <div class="confirm-card">
+        <h2>Delete this photo?</h2>
+        <p id="delText">Your family won't see it any more. This can't be undone.</p>
+        <div class="btn-row">
+          <button class="big-btn plain" id="delKeep">Keep it</button>
+          <button class="big-btn danger" id="delYes">Delete</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -452,7 +470,7 @@
 import {
   IS_DEMO, createStore, getSetting, setSetting, currentPrompt, isLateNow, isToday, dayKey,
   DualCamera, formatTime, chime, unlockAudio, sleep,
-} from "./shared.js?v=5";
+} from "./shared.js?v=6";
 
 const $ = (id) => document.getElementById(id);
 const DAY = 24 * 3600 * 1000;
@@ -875,6 +893,41 @@ function renderViewer() {
   $("viewerPick").classList.toggle("on", on);
   const many = allPhotos().length > 1;
   $("viewerPrev").hidden = $("viewerNext").hidden = !many;
+  $("viewerDelete").hidden = p.role !== "elder"; // only Grandma's own photos
+  $("delConfirm").hidden = true;
+}
+
+// ── delete Grandma's own photo ──
+$("viewerDelete").onclick = () => {
+  $("delText").textContent = "Your family won't see it any more. This can't be undone.";
+  $("delConfirm").hidden = false;
+};
+$("delKeep").onclick = () => { $("delConfirm").hidden = true; };
+$("delYes").onclick = async () => {
+  const p = viewerPhoto();
+  if (!p) return;
+  $("delYes").disabled = $("delKeep").disabled = true;
+  $("delYes").textContent = "Deleting…";
+  try {
+    await store.deletePost(p);
+    removePost(p.id);
+    $("delConfirm").hidden = true;
+  } catch (e) {
+    console.error(e);
+    $("delText").textContent = "Couldn't delete it right now. Please try again later.";
+  }
+  $("delYes").disabled = $("delKeep").disabled = false;
+  $("delYes").textContent = "Delete";
+};
+// A post was deleted here or on another device: drop it everywhere on the frame.
+function removePost(id) {
+  if (!posts.some((p) => p.id === id)) return;
+  posts = posts.filter((p) => p.id !== id);
+  if (picked.delete(id) | dropped.delete(id)) saveIds();
+  if (forced?.post.id === id) forced = null;
+  if (!$("gallery").hidden) renderGallery();
+  if (!$("viewer").hidden) renderViewer(); // shows the next photo, or closes if none are left
+  tick();
 }
 $("viewerBack").onclick = () => { $("viewer").hidden = true; };
 $("viewerPrev").onclick = () => { viewerIdx--; renderViewer(); };
@@ -988,6 +1041,7 @@ async function start() {
     if (!$("gallery").hidden) renderGallery();
     tick();
   });
+  store.onDelete(removePost);
   $("startScreen").addEventListener("click", () => {
     unlockAudio(); keepAwake();
     document.documentElement.requestFullscreen?.().catch(() => {});

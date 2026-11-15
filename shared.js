@@ -52,8 +52,10 @@ function createLocalStore(code) {
       catch { trimmed = trimmed.slice(0, -1); }
     }
   };
+  const delListeners = new Set();
   const notify = (post) => listeners.forEach((fn) => fn(post));
-  channel?.addEventListener("message", (e) => notify(e.data));
+  const notifyDeleted = (id) => delListeners.forEach((fn) => fn(id));
+  channel?.addEventListener("message", (e) => (e.data?.deletedId ? notifyDeleted(e.data.deletedId) : notify(e.data)));
   window.addEventListener("storage", (e) => { if (e.key === KEY) notify(null); });
 
   return {
@@ -72,7 +74,14 @@ function createLocalStore(code) {
       notify(post);
       return post;
     },
+    async deletePost(post) {
+      write(read().filter((p) => p.id !== post.id));
+      channel?.postMessage({ deletedId: post.id });
+      notifyDeleted(post.id);
+      return { filesRemoved: true };
+    },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    onDelete(fn) { delListeners.add(fn); return () => delListeners.delete(fn); },
   };
 }
 
@@ -87,10 +96,17 @@ async function createSupabaseStore(code) {
     selfie_url: row.selfie_path ? sb.storage.from(BUCKET).getPublicUrl(row.selfie_path).data.publicUrl : null,
   });
 
+  const delListeners = new Set();
+  const notifyDeleted = (id) => delListeners.forEach((fn) => fn(id));
   sb.channel("posts-" + code)
     .on("postgres_changes",
       { event: "INSERT", schema: "public", table: "posts", filter: `family_code=eq.${code}` },
       (payload) => { const p = toPost(payload.new); listeners.forEach((fn) => fn(p)); })
+    // Deletes can't be filtered by family and only carry the post id; each
+    // device just drops that id if it has it.
+    .on("postgres_changes",
+      { event: "DELETE", schema: "public", table: "posts" },
+      (payload) => { if (payload.old?.id) notifyDeleted(payload.old.id); })
     .subscribe();
 
   async function upload(blob, name) {
@@ -118,7 +134,26 @@ async function createSupabaseStore(code) {
       if (error) throw error;
       return toPost(data);
     },
+    /**
+     * Delete a post: first the database row, then its photo files in Storage
+     * (that's what frees space on the free plan). Throws DELETE_NOT_ALLOWED if
+     * the database refuses (supabase/add-delete.sql hasn't been run yet).
+     * Returns { filesRemoved } so the app can say if the files stayed behind.
+     */
+    async deletePost(post) {
+      const { data, error } = await sb.from("posts").delete().eq("id", post.id).select("id, main_path, selfie_path");
+      if (error) throw error;
+      if (!data?.length) throw new Error("DELETE_NOT_ALLOWED");
+      notifyDeleted(post.id);
+      const paths = [data[0].main_path, data[0].selfie_path].filter(Boolean);
+      if (!paths.length) return { filesRemoved: true };
+      const { data: removed, error: fileError } = await sb.storage.from(BUCKET).remove(paths);
+      const filesRemoved = !fileError && (removed?.length ?? 0) >= paths.length;
+      if (!filesRemoved) console.warn("Post deleted but photo files were not removed:", fileError || removed);
+      return { filesRemoved };
+    },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
+    onDelete(fn) { delListeners.add(fn); return () => delListeners.delete(fn); },
   };
 }
 

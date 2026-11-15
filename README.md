@@ -36,6 +36,7 @@ Open http://localhost:8000/frame.html and http://localhost:8000/family.html in t
 
 1. Create a free project at supabase.com.
 2. Go to **SQL Editor**, paste the contents of `supabase/schema.sql`, and click **Run**.
+   - Already set up before deleting was added? Also run `supabase/add-delete.sql` once, which lets the apps delete posts and their photo files.
 3. Go to **Project Settings → API** and copy the **Project URL** and the **anon public** key into `config.js`.
 4. Deploy the folder over **https** (the camera only works on https or localhost):
    - **Netlify Drop** is the easiest: go to app.netlify.com/drop and drag the `bulletin-board` folder in, and you get a URL right away.
@@ -51,6 +52,7 @@ Open http://localhost:8000/frame.html and http://localhost:8000/family.html in t
 
 ## Prototype limits (by design, for now)
 
+- **Deleting:** family members can delete their own posts in the family app, and Grandma can delete her own photos in the frame's gallery. This removes the database row and the photo files in Storage, so it frees space. The apps only offer Delete on your own posts, but without accounts the database can't check who you are.
 - **No accounts.** Anyone who knows a family code can see and post to it. Add Supabase Auth before using this with real families.
 - **Notifications** only show while the family app is open. On iPhone, the page has to be added to the Home Screen and the user has to tap "Turn on notifications". True background push needs a small server (Web Push and a Supabase Edge Function). That's a good next step.
 - **Not built yet:** gentle reminders (medicine, water), bulletin or community posts, more decoration themes, and wake-on-motion. The frame's rotation (clock, then photos) is where those screens would slot in later.
