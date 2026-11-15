@@ -48,28 +48,63 @@
   .screen.show { display: flex; animation: fade .9s ease; }
   @keyframes fade { from { opacity: 0 } to { opacity: 1 } }
 
-  /* ── Idle clock ── */
-  #clockScreen { flex-direction: column; align-items: center; justify-content: center; gap: 3vmin; padding: 5vmin; text-align: center; }
-  #clockScreen svg { width: min(52vmin, 440px); height: auto; }
-  .greeting { font-family: var(--serif); font-size: clamp(28px, 5vmin, 54px); font-weight: 600; margin: 0; }
-  .date { font-size: clamp(20px, 3.4vmin, 34px); color: var(--ink-soft); margin: 0; }
-  .status-chip { margin-top: 1vmin; font-size: clamp(17px, 2.6vmin, 26px); color: var(--ok); font-weight: 500; }
-  @media (orientation: landscape) {
-    #clockScreen { flex-direction: row; gap: 7vmin; text-align: left; }
-    #clockScreen .words { max-width: 46vw; }
-    #clockScreen svg { width: min(66vmin, 520px); }
+  /* ── Live screen ──
+     mode-clock: no BeReal yet → clock fills the frame
+     mode-split: BeReal + clock side by side (70/30 or 60/40 by photo orientation)
+     mode-photo: clock hidden with the corner button → photo fills the frame */
+  @property --tint-a { syntax: "<color>"; inherits: true; initial-value: #f3d9c6; }
+  @property --tint-b { syntax: "<color>"; inherits: true; initial-value: #dfe6d3; }
+  #liveScreen { --photo: 65%; flex-direction: row; transition: --tint-a 2.5s ease, --tint-b 2.5s ease; }
+  @media (orientation: portrait) { #liveScreen { flex-direction: column; } }
+
+  .photo-pane { position: relative; flex: 0 0 var(--photo); overflow: hidden; background: #1b130d; container-type: size;
+    transition: flex-basis 1s cubic-bezier(.2,.7,.2,1); }
+  .clock-pane { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; container: clock / size;
+    display: flex; align-items: center; justify-content: center;
+    background:
+      radial-gradient(90% 70% at 8% 8%, color-mix(in srgb, var(--tint-a) 80%, transparent), transparent 72%),
+      radial-gradient(90% 80% at 92% 96%, color-mix(in srgb, var(--tint-b) 80%, transparent), transparent 72%),
+      var(--mat); }
+  #liveScreen.mode-clock .photo-pane { flex-basis: 0; }
+  #liveScreen.mode-photo .photo-pane { flex-basis: 100%; }
+
+  /* the seam: the photo melts into the clock side's colours */
+  .photo-pane::after { content: ""; position: absolute; inset: 0; pointer-events: none; transition: opacity 1s;
+    background: linear-gradient(to right, transparent 78%, color-mix(in srgb, var(--tint-a) 92%, transparent)); }
+  @media (orientation: portrait) {
+    .photo-pane::after { background: linear-gradient(to bottom, transparent 78%, color-mix(in srgb, var(--tint-a) 92%, transparent)); }
+  }
+  #liveScreen.mode-photo .photo-pane::after { opacity: 0; }
+
+  /* slow drifting glow behind the clock */
+  .glow { position: absolute; width: 90cqmax; height: 90cqmax; left: -30cqmax; top: -30cqmax; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, color-mix(in srgb, var(--tint-b) 75%, transparent), transparent 62%);
+    animation: drift 26s ease-in-out infinite alternate; }
+  .glow.two { left: auto; top: auto; right: -35cqmax; bottom: -35cqmax; animation-duration: 34s; animation-direction: alternate-reverse;
+    background: radial-gradient(circle, color-mix(in srgb, var(--tint-a) 70%, transparent), transparent 62%); }
+  @keyframes drift { to { transform: translate(45cqw, 50cqh) scale(1.25); } }
+
+  .clock-inner { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4cqmin; padding: 6cqmin; text-align: center; }
+  .clock-inner svg { width: min(78cqw, 52cqh, 520px); height: auto; filter: drop-shadow(0 10px 28px rgba(70,45,20,.16)); }
+  .greeting { font-family: var(--serif); font-size: clamp(20px, 6.5cqmin, 54px); font-weight: 600; margin: 0; }
+  .date { font-size: clamp(15px, 4.2cqmin, 34px); color: var(--ink-soft); margin: 0; }
+  .status-chip { margin: 1cqmin 0 0; font-size: clamp(14px, 3.4cqmin, 26px); color: var(--ok); font-weight: 500; }
+  @container clock (min-aspect-ratio: 6/5) {
+    .clock-inner { flex-direction: row; text-align: left; gap: 6cqw; }
+    .clock-inner svg { width: min(74cqh, 46cqw, 520px); }
+    .words { max-width: 44cqw; }
   }
 
-  /* ── Photo ── */
-  #photoScreen { background: #1b130d; }
+  /* photo pane contents (sized to the pane, not the whole screen) */
   .photo-bg { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(40px) brightness(.55); }
   .photo-main { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-  .photo-selfie { position: absolute; top: 3.5vmin; left: 3.5vmin; width: 24vmin; max-width: 220px; aspect-ratio: 3/4; object-fit: cover;
+  .photo-selfie { position: absolute; top: 4cqmin; left: 4cqmin; width: 26cqmin; max-width: 220px; aspect-ratio: 3/4; object-fit: cover;
     border-radius: 18px; border: 4px solid #fff; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
-  .photo-caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 10vmin 5vmin 4vmin;
+  .photo-caption { position: absolute; left: 0; right: 0; bottom: 0; padding: 14cqmin 5cqmin 4cqmin;
     background: linear-gradient(transparent, rgba(0,0,0,.72)); color: #fff; }
-  .photo-caption .who { font-family: var(--serif); font-size: clamp(30px, 6vmin, 64px); font-weight: 600; margin: 0; }
-  .photo-caption .what { font-size: clamp(20px, 3.4vmin, 34px); opacity: .92; margin: .6vmin 0 0; }
+  .photo-caption .who { font-family: var(--serif); font-size: clamp(24px, 7cqmin, 64px); font-weight: 600; margin: 0; }
+  .photo-caption .what { font-size: clamp(16px, 4cqmin, 34px); opacity: .92; margin: .6cqmin 0 0; }
+  .swap-in { animation: fade .9s ease; }
   .new-badge { display: inline-block; background: var(--accent); color: #fff; font-family: var(--sans); font-size: .42em; font-weight: 600;
     padding: .25em .7em; border-radius: 99px; vertical-align: middle; margin-left: .5em; letter-spacing: .04em; }
 
@@ -119,6 +154,12 @@
   #gearBtn { position: absolute; top: 2.5vmin; right: 2.5vmin; z-index: 6; width: 48px; height: 48px; border-radius: 50%;
     border: 0; font-size: 24px; line-height: 1; background: rgba(255,255,255,.55); color: var(--ink-soft); opacity: .55; }
   #gearBtn:hover, #gearBtn:active { opacity: 1; }
+  #clockToggle { position: absolute; top: 2.5vmin; right: calc(2.5vmin + 58px); z-index: 6; width: 48px; height: 48px; border-radius: 50%;
+    border: 0; padding: 0; display: grid; place-items: center; background: rgba(255,255,255,.55); color: var(--ink-soft); opacity: .55; }
+  #clockToggle:hover, #clockToggle:active { opacity: 1; }
+  #clockToggle svg { width: 26px; height: 26px; }
+  #clockToggle .slash { display: none; }
+  #clockToggle.off .slash { display: inline; }
   .btn-row { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
   .big-btn.plain { background: var(--mat-2); color: var(--ink); }
   .demo-tag { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 6; font-size: 13px; background: rgba(0,0,0,.55);
@@ -148,8 +189,20 @@
     <p>Tap anywhere to start the frame.</p>
   </section>
 
-  <!-- Idle: clock -->
-  <section id="clockScreen" class="screen">
+  <!-- Live: photo pane + clock pane (see the mode-* classes) -->
+  <section id="liveScreen" class="screen mode-clock">
+    <div class="photo-pane">
+      <div class="photo-bg" id="photoBg"></div>
+      <img class="photo-main" id="photoMain" alt="">
+      <img class="photo-selfie" id="photoSelfie" alt="">
+      <div class="photo-caption">
+        <p class="who" id="photoWho"></p>
+        <p class="what" id="photoWhat"></p>
+      </div>
+    </div>
+    <div class="clock-pane">
+    <div class="glow"></div><div class="glow two"></div>
+    <div class="clock-inner">
     <svg viewBox="0 0 200 200" aria-hidden="true">
       <circle cx="100" cy="100" r="96" fill="#fffaf2" stroke="#d9c8ae" stroke-width="3"/>
       <g id="ticks"></g>
@@ -163,16 +216,7 @@
       <p class="date" id="dateLine"></p>
       <p class="status-chip" id="statusChip"></p>
     </div>
-  </section>
-
-  <!-- A family photo -->
-  <section id="photoScreen" class="screen">
-    <div class="photo-bg" id="photoBg"></div>
-    <img class="photo-main" id="photoMain" alt="">
-    <img class="photo-selfie" id="photoSelfie" alt="">
-    <div class="photo-caption">
-      <p class="who" id="photoWho"></p>
-      <p class="what" id="photoWhat"></p>
+    </div>
     </div>
   </section>
 
@@ -203,6 +247,11 @@
 
   <button id="shareBtn" hidden><span class="dot"></span><span id="shareLabel">Share my moment</span></button>
   <button id="gearBtn" aria-label="Frame settings" hidden>⚙︎</button>
+  <button id="clockToggle" aria-label="Show or hide the clock" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/><path class="slash" d="M4 4l16 16"/>
+    </svg>
+  </button>
 </div>
 
 <script type="module">
@@ -212,15 +261,28 @@ import {
 } from "./shared.js";
 
 const $ = (id) => document.getElementById(id);
-const screens = ["setupScreen", "startScreen", "clockScreen", "photoScreen", "cameraScreen", "msgScreen"];
+const screens = ["setupScreen", "startScreen", "liveScreen", "cameraScreen", "msgScreen"];
 let current = null;
+let mode = "clock";        // "clock" | "split" | "photo"
+let clockOn = getSetting("frame_clock", "on") !== "off";
 function show(id) {
   if (current === id) return;
   current = id;
   screens.forEach((s) => $(s).classList.toggle("show", s === id));
-  const idle = id === "clockScreen" || id === "photoScreen";
+  updateCorners();
+}
+function updateCorners() {
+  const idle = current === "liveScreen";
   $("shareBtn").hidden = !idle;
   $("gearBtn").hidden = !idle;
+  $("clockToggle").hidden = !idle || mode === "clock"; // nothing to toggle when the clock is all there is
+  $("clockToggle").classList.toggle("off", !clockOn);
+}
+function setMode(m) {
+  if (m === mode) return;
+  mode = m;
+  ["clock", "split", "photo"].forEach((x) => $("liveScreen").classList.toggle("mode-" + x, x === m));
+  updateCorners();
 }
 
 // ── settings: a link like frame.html?code=abc&name=Grandma sets them once.
@@ -236,8 +298,8 @@ let elderName = getSetting("frame_name", "Grandma");
 let store, posts = [];
 let spotlight = null;      // a newly-arrived photo shown right away
 let spotlightUntil = 0;
-let rotation = [];         // [ "clock", post, post, ... ]
 let rotIndex = 0, rotNextAt = 0;
+let shownKey = "";         // which photo is currently on screen
 let busy = false;          // camera / sending in progress
 let lastPromptAt = 0;
 
@@ -251,7 +313,12 @@ function openSetup() {
   show("setupScreen");
 }
 $("gearBtn").onclick = openSetup;
-$("setupCancel").onclick = () => { current = null; show("clockScreen"); rotIndex = 0; rotNextAt = Date.now() + 30000; };
+$("setupCancel").onclick = () => { current = null; show("liveScreen"); tick(); };
+$("clockToggle").onclick = () => {
+  clockOn = !clockOn;
+  setSetting("frame_clock", clockOn ? "on" : "off");
+  tick();
+};
 $("setupSave").onclick = () => {
   const c = $("familyCode").value.trim();
   if (!c) { $("familyCode").focus(); return; }
@@ -291,8 +358,48 @@ function updateClock() {
 }
 
 // ── Photo display ──
+const DEFAULT_TINTS = ["#f3d9c6", "#dfe6d3"];
+function setTints([a, b]) {
+  $("liveScreen").style.setProperty("--tint-a", a);
+  $("liveScreen").style.setProperty("--tint-b", b);
+}
+// Pick two soft pastel colours from the photo (top half / bottom half) for the gradient.
+function tintsFromImage(img) {
+  try {
+    const N = 12, c = document.createElement("canvas");
+    c.width = c.height = N;
+    const x = c.getContext("2d", { willReadFrequently: true });
+    x.drawImage(img, 0, 0, N, N);
+    const d = x.getImageData(0, 0, N, N).data;
+    const avg = (y0, y1) => {
+      let r = 0, g = 0, b = 0, n = 0;
+      for (let y = y0; y < y1; y++) for (let i = 0; i < N; i++) { const k = (y * N + i) * 4; r += d[k]; g += d[k + 1]; b += d[k + 2]; n++; }
+      return [r / n, g / n, b / n];
+    };
+    const soften = (rgb) => {
+      const l = (rgb[0] + rgb[1] + rgb[2]) / 3;
+      const [r, g, b] = rgb.map((v) => Math.max(0, Math.min(255, l + (v - l) * 1.7)) * 0.5 + 255 * 0.5);
+      return `rgb(${r | 0} ${g | 0} ${b | 0})`;
+    };
+    return [soften(avg(0, N / 2)), soften(avg(N / 2, N))];
+  } catch { return DEFAULT_TINTS; } // image not readable (no CORS) → warm default
+}
+// 70/30 when the photo's orientation matches the screen's, 60/40 when it doesn't.
+function applyRatio() {
+  const img = $("photoMain");
+  if (!img.naturalWidth) return;
+  const imgLandscape = img.naturalWidth >= img.naturalHeight;
+  const screenLandscape = innerWidth >= innerHeight;
+  $("liveScreen").style.setProperty("--photo", imgLandscape === screenLandscape ? "70%" : "60%");
+}
+addEventListener("resize", applyRatio);
+
 function renderPhoto(p, isNew) {
-  $("photoMain").src = p.main_url;
+  const img = $("photoMain");
+  img.crossOrigin = "anonymous"; // lets us read colours for the gradient
+  img.onload = () => { applyRatio(); setTints(tintsFromImage(img)); };
+  img.src = p.main_url;
+  [img, $("photoBg")].forEach((el) => { el.classList.remove("swap-in"); void el.offsetWidth; el.classList.add("swap-in"); });
   $("photoBg").style.backgroundImage = `url("${p.main_url}")`;
   $("photoSelfie").hidden = !p.selfie_url;
   if (p.selfie_url) $("photoSelfie").src = p.selfie_url;
@@ -306,31 +413,31 @@ function familyPhotos() {
   const dayAgo = Date.now() - 24 * 3600 * 1000;
   return posts.filter((p) => p.kind === "photo" && p.role === "family" && p.main_url && new Date(p.created_at) > dayAgo).slice(0, 6);
 }
-function rebuildRotation() {
-  rotation = ["clock", ...familyPhotos()];
-  if (rotIndex >= rotation.length) rotIndex = 0;
-}
-
-// Main loop: one thing on screen at a time.
+// Main loop. No BeReal → clock fills the frame. BeReals → photo + clock
+// (or photo only if the clock was switched off), rotating every 15 s.
 function tick() {
   updateClock();
   updatePromptButton();
   if (busy || current === "setupScreen" || current === "startScreen") return;
 
   const now = Date.now();
-  if (spotlight && now < spotlightUntil) {
-    if (current !== "photoScreen" || $("photoMain").dataset.id !== spotlight.id) {
-      renderPhoto(spotlight, true); $("photoMain").dataset.id = spotlight.id; show("photoScreen");
+  let item = null, isNew = false;
+  if (spotlight && now < spotlightUntil) { item = spotlight; isNew = true; }
+  else {
+    if (spotlight) { spotlight = null; rotIndex = 0; rotNextAt = now + 15000; }
+    const photos = familyPhotos();
+    if (photos.length) {
+      if (now >= rotNextAt) { rotIndex = (rotIndex + 1) % photos.length; rotNextAt = now + 15000; }
+      item = photos[rotIndex % photos.length];
     }
-    return;
   }
-  spotlight = null;
-  if (now >= rotNextAt) {
-    rotIndex = (rotIndex + 1) % rotation.length;
-    const item = rotation[rotIndex];
-    if (item === "clock") { show("clockScreen"); rotNextAt = now + 30000; }
-    else { renderPhoto(item, false); $("photoMain").dataset.id = item.id; show("photoScreen"); rotNextAt = now + 15000; }
+  const key = item ? item.id + (isNew ? "*" : "") : "";
+  if (key !== shownKey) {
+    shownKey = key;
+    if (item) renderPhoto(item, isNew); else setTints(DEFAULT_TINTS);
   }
+  setMode(item ? (clockOn ? "split" : "photo") : "clock");
+  show("liveScreen");
 }
 
 function updatePromptButton() {
@@ -417,21 +524,19 @@ async function start() {
     return;
   }
   store.subscribe(async (p) => {
-    if (!p) { posts = await store.list(); rebuildRotation(); return; } // demo storage refresh
+    if (!p) { posts = await store.list(); return; } // demo storage refresh
     if (posts.some((x) => x.id === p.id)) return;
     posts = [p, ...posts];
-    rebuildRotation();
     if (p.kind === "photo" && p.role === "family" && !busy) {
       spotlight = p; spotlightUntil = Date.now() + 60000; chime();
     }
     tick();
   });
-  rebuildRotation();
   $("startScreen").addEventListener("click", () => {
     unlockAudio(); keepAwake();
     document.documentElement.requestFullscreen?.().catch(() => {});
     rotIndex = -1; rotNextAt = 0;
-    current = null; show("clockScreen"); tick();
+    current = null; show("liveScreen"); tick();
   }, { once: true });
   setInterval(tick, 1000);
 }
