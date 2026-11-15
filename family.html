@@ -87,6 +87,10 @@
   .cam-bottom { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 16px calc(env(safe-area-inset-bottom) + 24px); background: linear-gradient(transparent, rgba(0,0,0,.65)); }
   .shutter { display: block; margin: 0 auto; width: 84px; height: 84px; border-radius: 50%; border: 6px solid #fff; background: transparent; }
   .shutter:active { background: rgba(255,255,255,.5); }
+  #camShoot { position: absolute; }
+  .cam-hint { text-align: center; font-size: 14px; font-weight: 600; opacity: .9; margin-bottom: 12px; }
+  .skip { position: absolute; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 50px); background: rgba(255,255,255,.15);
+    color: #fff; border: 0; padding: 10px 14px; border-radius: 99px; font-size: 14px; }
   .send-row { display: flex; gap: 10px; }
   .send-row input { flex: 1; min-width: 0; font: 16px var(--sans); padding: 14px; border-radius: 14px; border: 0; }
   .btn { border: 0; border-radius: 14px; padding: 14px 18px; font-weight: 600; font-size: 16px; }
@@ -139,7 +143,11 @@
   <img class="pv-selfie" id="pvSelfie" alt="" hidden>
   <div class="flash" id="flash"></div>
   <div class="cam-top"><button id="camClose">Cancel</button><span id="camTitle">Your moment</span><span style="width:70px"></span></div>
-  <div class="cam-bottom" id="camShoot"><button class="shutter" id="shutter" aria-label="Take photo"></button></div>
+  <div class="cam-bottom" id="camShoot">
+    <div class="cam-hint" id="camHint">Step 1 of 2 · your view</div>
+    <button class="shutter" id="shutter" aria-label="Take photo"></button>
+    <button class="skip" id="skipSelfie" hidden>Skip selfie</button>
+  </div>
   <div class="cam-bottom" id="camSend" hidden>
     <div class="send-row">
       <button class="btn secondary" id="retake">Retake</button>
@@ -298,7 +306,8 @@ function postCard(x) {
 const cam = new DualCamera($("video"));
 let captured = null;
 async function openCam() {
-  captured = null;
+  captured = null; stage = "main";
+  $("camHint").textContent = "Step 1 of 2 · your view"; $("skipSelfie").hidden = true;
   $("pvMain").hidden = $("pvSelfie").hidden = true; $("video").hidden = false;
   $("camShoot").hidden = false; $("camSend").hidden = true; $("caption").value = "";
   $("camTitle").textContent = "Your moment";
@@ -310,16 +319,42 @@ function closeCam() { cam.stop(); $("cam").classList.remove("show"); }
 $("fab").onclick = openCam;
 $("camClose").onclick = closeCam;
 $("retake").onclick = openCam;
+// Two manual shots: tap once for the back camera, then tap again for the selfie.
+let stage = "main";
 $("shutter").onclick = async () => {
   $("shutter").disabled = true; flash();
-  captured = await cam.captureBoth(() => { $("camTitle").textContent = "Selfie! 😄"; });
-  flash(); $("shutter").disabled = false;
+  if (stage === "main") {
+    const main = await cam.capture();
+    captured = { main, selfie: null };
+    // Show the first photo small in the corner while framing the selfie.
+    $("pvSelfie").src = URL.createObjectURL(main); $("pvSelfie").hidden = false;
+    try {
+      await cam.open("user");
+      stage = "selfie";
+      $("camTitle").textContent = "Now your selfie 😄";
+      $("camHint").textContent = "Step 2 of 2 · your face";
+      $("skipSelfie").hidden = false;
+    } catch (e) {
+      console.warn("No front camera, continuing with one photo.", e);
+      showPreview();
+    }
+  } else {
+    captured.selfie = await cam.capture(720);
+    showPreview();
+  }
+  $("shutter").disabled = false;
+};
+$("skipSelfie").onclick = () => showPreview();
+
+function showPreview() {
+  cam.stop();
   $("video").hidden = true;
   $("pvMain").src = URL.createObjectURL(captured.main); $("pvMain").hidden = false;
-  if (captured.selfie) { $("pvSelfie").src = URL.createObjectURL(captured.selfie); $("pvSelfie").hidden = false; }
+  $("pvSelfie").hidden = !captured.selfie;
+  if (captured.selfie) $("pvSelfie").src = URL.createObjectURL(captured.selfie);
   $("camTitle").textContent = "Looks good?";
   $("camShoot").hidden = true; $("camSend").hidden = false;
-};
+}
 $("send").onclick = async () => {
   if (!captured) return;
   $("send").disabled = true; $("send").textContent = "Sending…";
