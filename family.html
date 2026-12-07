@@ -106,6 +106,12 @@
   .btn { border: 0; border-radius: 14px; padding: 14px 18px; font-weight: 600; font-size: 16px; }
   .btn.primary { background: var(--accent); color: #fff; }
   .btn.secondary { background: var(--card); color: var(--ink); border: 1px solid var(--line); }
+  .btn.danger-soft { background: transparent; color: #b4483a; border: 1.5px solid currentColor; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .btn.danger-soft { color: #e58a7c; } }
+  :root[data-theme="dark"] .btn.danger-soft { color: #e58a7c; }
+  .reset-sec { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+  .reset-sec h3 { margin: 0; font-size: 16px; }
+  .back-link { color: var(--ink-soft); font-size: 14px; text-align: center; text-underline-offset: 3px; padding: 6px; }
   .flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
   .flash.go { animation: flash .45s ease; }
   @keyframes flash { 0% { opacity: .9 } 100% { opacity: 0 } }
@@ -189,8 +195,14 @@
         <button class="btn secondary" id="notifBtn">Turn on notifications</button>
       </div>
       <p class="hint" style="margin-top:10px">"Send BeReal prompt now" opens the sharing window for everyone, which helps when demoing.</p>
+      <div class="reset-sec">
+        <h3>Start over</h3>
+        <p class="hint">Clears your name and family code on this phone, then goes back to the first page to choose “iPad frame” or “Family app”. Photos stay in the cloud.</p>
+        <button class="btn danger-soft" id="resetBtn">Reset this device</button>
+      </div>
     </div>
     <button class="btn secondary" id="closeSettings">Close</button>
+    <a class="back-link" id="setupBack" href="index.html" hidden>← Not a family phone? Choose a different device</a>
   </div>
 </div>
 
@@ -199,8 +211,8 @@
 <script type="module">
 import {
   IS_DEMO, createStore, getSetting, setSetting, currentPrompt, scheduledPromptTime, isLateNow, isToday,
-  DualCamera, formatTime, timeAgo, chime, unlockAudio, rotateBlob, startTiltTracking,
-} from "./shared.js?v=6";
+  DualCamera, formatTime, timeAgo, chime, unlockAudio, rotateBlob, startTiltTracking, resetDevice,
+} from "./shared.js?v=7";
 
 const $ = (id) => document.getElementById(id);
 let myName = getSetting("fam_name");
@@ -221,6 +233,7 @@ function openSheet(first = false) {
   $("myName").value = myName; $("famCode").value = code; $("elderNameIn").value = elderName;
   $("extra").hidden = first;
   $("closeSettings").hidden = first;
+  $("setupBack").hidden = !first;
   $("frameLink").textContent = frameURL();
   $("sheet").classList.add("show");
 }
@@ -242,6 +255,10 @@ $("copyLink").onclick = async () => {
 $("promptNow").onclick = async () => {
   try { await store.addPost({ kind: "prompt", role: "family", author: myName }); toast("BeReal prompt sent to everyone"); $("sheet").classList.remove("show"); }
   catch (e) { console.error(e); toast("Could not send the prompt"); }
+};
+$("resetBtn").onclick = () => {
+  if (!confirm("Reset this device?\n\nThis phone will forget your name and family code. Everyone's photos stay in the cloud.")) return;
+  resetDevice("fam_");
 };
 $("notifBtn").onclick = async () => {
   if (!("Notification" in window)) return toast("On iPhone: add this page to your Home Screen first");

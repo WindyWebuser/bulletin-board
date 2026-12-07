@@ -266,6 +266,10 @@
   #viewer .big-btn.plain { background: #3a2f27; color: #fff; }
   #viewerPick.on { background: color-mix(in srgb, var(--accent) 35%, #3a2f27); }
   .big-btn.danger { background: #9b3b2e; color: #fff; }
+  .big-btn.danger-soft { background: transparent; color: #b4483a; box-shadow: inset 0 0 0 2px currentColor; }
+  :root[data-theme="dark"] .big-btn.danger-soft { color: #e58a7c; }
+  #resetConfirm { z-index: 20; }
+  .back-link { color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; padding: 8px; }
   .confirm { position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 24px; background: rgba(0,0,0,.62); }
   .confirm-card { width: min(580px, 100%); background: var(--panel); color: var(--ink); border-radius: 26px; padding: 34px 30px;
     text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
@@ -298,6 +302,7 @@
       <button id="setupSave" class="big-btn primary">Save</button>
     </div>
     <p class="note">You can change this any time from the settings button in the top-right corner.</p>
+    <a class="note back-link" id="setupBack" href="index.html">← Not the frame? Choose a different device</a>
   </section>
 
   <!-- Tap to begin (needed for sound + keep-awake) -->
@@ -442,6 +447,23 @@
         <p class="sub" id="frameInfo" style="margin:0 0 12px"></p>
         <button class="big-btn plain compact" id="editFrame">Change name or family code</button>
       </div>
+      <div class="set-sec">
+        <h3>Start over</h3>
+        <p class="sub" style="margin:0 0 12px">Clears this frame's name, family code and clock style, then goes back to the first page to choose “iPad frame” or “Family app”. Photos stay in the cloud.</p>
+        <button class="big-btn compact danger-soft" id="resetBtn">Reset this device</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- "Are you sure?" for Reset this device -->
+  <div class="confirm" id="resetConfirm" hidden>
+    <div class="confirm-card">
+      <h2>Reset this device?</h2>
+      <p>This frame will forget its name, family code and clock style. Everyone's photos stay safe in the cloud.</p>
+      <div class="btn-row">
+        <button class="big-btn plain" id="resetKeep">Cancel</button>
+        <button class="big-btn danger" id="resetYes">Reset</button>
+      </div>
     </div>
   </div>
 
@@ -469,8 +491,8 @@
 <script type="module">
 import {
   IS_DEMO, createStore, getSetting, setSetting, currentPrompt, isLateNow, isToday, dayKey,
-  DualCamera, formatTime, chime, unlockAudio, sleep,
-} from "./shared.js?v=6";
+  DualCamera, formatTime, chime, unlockAudio, sleep, resetDevice,
+} from "./shared.js?v=7";
 
 const $ = (id) => document.getElementById(id);
 const DAY = 24 * 3600 * 1000;
@@ -608,6 +630,7 @@ function openPanel(id) {
 }
 function closePanels() {
   PANELS.forEach((p) => ($(p).hidden = true));
+  $("resetConfirm").hidden = true;
   document.querySelector(".frame").classList.remove("side-open");
   panelOpen = false; clearTimeout(panelTimer); updateCorners();
 }
@@ -619,6 +642,7 @@ function openSetup() {
   $("elderName").value = elderName;
   $("familyCode").value = code;
   $("setupCancel").hidden = !store; // first-run setup has nothing to go back to
+  $("setupBack").hidden = !!store;   // ...except the start page, in case this isn't the frame
   show("setupScreen");
 }
 $("setupCancel").onclick = () => { current = null; show("liveScreen"); tick(); };
@@ -651,6 +675,9 @@ function renderSettings() {
 $("settingsBtn").onclick = () => { renderSettings(); openPanel("settings"); };
 $("settingsDone").onclick = closePanels;
 $("editFrame").onclick = openSetup;
+$("resetBtn").onclick = () => { $("resetConfirm").hidden = false; armPanelTimer(); };
+$("resetKeep").onclick = () => { $("resetConfirm").hidden = true; };
+$("resetYes").onclick = () => resetDevice("frame_");
 
 // ───────────────────────── clock ─────────────────────────
 (function buildTicks() {

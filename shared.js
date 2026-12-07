@@ -20,6 +20,17 @@ export function setSetting(key, value) {
   try { localStorage.setItem("bb_" + key, value); } catch {}
 }
 
+// "Reset this device": forget everything one app saved on this device (the
+// keys starting with bb_<prefix>), then go back to the start page to choose
+// Frame or Family again. Only that app's keys go, so a computer running both
+// apps keeps the other one's setup. Photos in the cloud are not touched.
+export function resetDevice(prefix) {
+  try {
+    Object.keys(localStorage).filter((k) => k.startsWith("bb_" + prefix)).forEach((k) => localStorage.removeItem(k));
+  } catch {}
+  location.replace("index.html");
+}
+
 export function uid() {
   return (crypto.randomUUID?.() ?? Date.now().toString(36) + Math.random().toString(36).slice(2));
 }

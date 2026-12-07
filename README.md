@@ -49,6 +49,7 @@ Open http://localhost:8000/frame.html and http://localhost:8000/family.html in t
   - Turn on **Settings → Accessibility → Guided Access** to lock the iPad to the frame app.
   - Set **Settings → Display & Brightness → Auto-Lock → Never**.
   - To change the frame's name or family code, tap the small ⚙︎ button in the top-right corner.
+- **Start over on any device:** open Settings and tap **Reset this device** (under "Start over"). It forgets that device's name, family code and preferences and goes back to the first page, where you choose **iPad frame** or **Family app** again. Photos in the cloud are not touched. If you picked the wrong one, the first setup screen also has a "Choose a different device" link.
 
 ## Prototype limits (by design, for now)
 
