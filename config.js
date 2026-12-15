@@ -15,10 +15,11 @@ export const PROMPT_END_HOUR = 19;
 export const PROMPT_WINDOW_MIN = 10;
 
 // Nearby Activities map: where "Home" is (a mock home near the university),
-// and how far around it to look for activities.
-// Change lat/lng to your own campus. The frame can also move the circle
-// (tap "Move circle" or "Where I am" on the map).
-export const HOME_LOCATION = { lat: 13.7380, lng: 100.5300, label: "Home" }; // near Chulalongkorn University, Bangkok
+// and how far around it to look for activities. The app keeps its Thai wording;
+// it is just being used in Japan for this demo.
+// The frame can also move the circle (tap "Move circle" or "Where I am" on the map).
+// Institute of Science Tokyo, Ookayama campus: 2-12-1 Ookayama, Meguro City, Tokyo.
+export const HOME_LOCATION = { lat: 35.6050, lng: 139.6839, label: "Home" };
 export const ACTIVITY_RADIUS_KM = 3;
 
 // Emergency screen (a SAFE MOCKUP: nothing is ever dialled).

@@ -422,6 +422,12 @@
   .price { font-size: 26px !important; }
   .plate { font-family: ui-monospace, Menlo, monospace; background: #fff5c2; color: #2b2410; padding: 6px 10px; border-radius: 8px;
     border: 2px solid #2b2410; font-size: 19px !important; white-space: nowrap; }
+  /* Japanese business-taxi plate: green with white letters, two lines */
+  .plate.jp { display: inline-grid; justify-items: center; background: #1f6e3d; color: #fff; border: 3px solid #fff;
+    box-shadow: 0 0 0 2px #1f6e3d; border-radius: 8px; padding: 3px 12px 5px; line-height: 1.1;
+    font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", system-ui, sans-serif; }
+  .driver-card .plate.jp small { font-size: 14px; font-weight: 700; letter-spacing: .08em; }
+  .driver-card .plate.jp b { font-size: 22px; font-weight: 800; letter-spacing: .02em; color: #fff; }
   .ride-top { display: flex; align-items: center; gap: 14px; margin-top: 4px; }
   .ride-top .sub { margin: 0; font-size: 19px; }
   .ride-emoji { font-size: 56px; line-height: 1; }
@@ -480,6 +486,8 @@
     transition: transform .6s cubic-bezier(.2,.8,.2,1); display: grid; grid-template-columns: auto 1fr; gap: 4px 20px; align-items: center;
     padding: 18px 22px; border-radius: 28px; background: var(--panel); color: var(--ink); box-shadow: 0 18px 50px rgba(0,0,0,.28); border: 2px solid var(--line); }
   .alert-bar.in { transform: translate(-50%, 0); }
+  .alert-bar.nudge { animation: alertNudge 1.8s ease-in-out 3; }
+  @keyframes alertNudge { 50% { box-shadow: 0 0 0 10px color-mix(in srgb, var(--accent) 30%, transparent), 0 18px 50px rgba(0,0,0,.28); } }
   @media (orientation: portrait) { .alert-bar { width: calc(100% - 5vmin); top: 86px; } }
   .alert-bar { --tone: #f6dccb; }
   .alert-bar[data-tone="meal"] { --tone: #f3e7c6; }
@@ -586,7 +594,7 @@
     <div class="panel-head">
       <div>
         <h2>Photos</h2>
-        <p class="sub">Tap a photo to see it big. Photos with a ✓ are in the slideshow. New photos join it for a day.</p>
+        <p class="sub">Every photo is in the slideshow. Tap a ✓ to take one out, or tap a photo to see it big.</p>
       </div>
       <button class="big-btn primary compact" id="galleryDone">Done</button>
     </div>
@@ -600,7 +608,6 @@
         <div class="seg">
           <button id="pickAll">All</button>
           <button id="pickNone">None</button>
-          <button id="pickReset">Reset</button>
         </div>
       </div>
       <div id="galleryGrid"></div>
@@ -643,6 +650,11 @@
     </div>
     <div class="panel-body">
       <div class="set-sec">
+        <h3>Photos on the frame</h3>
+        <p class="sub" id="setPhotoCount" style="margin:0 0 12px"></p>
+        <button class="big-btn plain compact" id="choosePhotos">Choose photos</button>
+      </div>
+      <div class="set-sec">
         <h3>Clock theme</h3>
         <div class="seg" id="themeSeg">
           <button data-theme="light">☀︎ Light</button>
@@ -662,6 +674,15 @@
           <button data-v="off">Off</button>
         </div>
         <p class="sub">A gentle note on the frame 30 minutes before an activity within 3 km starts.</p>
+      </div>
+      <div class="set-sec">
+        <h3>Reminder sound</h3>
+        <div class="seg" id="soundSeg">
+          <button data-v="soft">Soft</button>
+          <button data-v="normal">Normal</button>
+          <button data-v="loud">Loud</button>
+        </div>
+        <p class="sub">A gentle ding when a reminder appears, and again every 5 minutes until someone taps it (up to 4 dings). Tap a choice to hear it.</p>
       </div>
       <div class="set-sec">
         <h3>This frame</h3>
@@ -800,15 +821,15 @@
 <script type="module">
 import {
   IS_DEMO, createStore, getSetting, setSetting, currentPrompt, isLateNow, isToday, dayKey,
-  DualCamera, formatTime, chime, unlockAudio, sleep, resetDevice,
-} from "./shared.js?v=8";
-import { createAlertCenter } from "./frame-alerts.js?v=1";
-import { initCare } from "./frame-care.js?v=1";
-import { initNearby } from "./frame-nearby.js?v=1";
-import { initEmergency } from "./frame-emergency.js?v=1";
+  DualCamera, formatTime, chime, ding, setSoundLevel, unlockAudio, sleep, resetDevice,
+} from "./shared.js?v=9";
+import { createAlertCenter } from "./frame-alerts.js?v=2";
+import { initCare } from "./frame-care.js?v=2";
+import { initNearby } from "./frame-nearby.js?v=2";
+import { initEmergency } from "./frame-emergency.js?v=2";
+import { watchForUpdates } from "./auto-update.js?v=1";
 
 const $ = (id) => document.getElementById(id);
-const DAY = 24 * 3600 * 1000;
 const screens = ["setupScreen", "startScreen", "liveScreen", "cameraScreen", "msgScreen"];
 const PANELS = ["gallery", "viewer", "settings"];
 let current = null;
@@ -1014,14 +1035,27 @@ $("themeSeg").querySelectorAll("button").forEach((b) => {
 $("actAlertSeg").querySelectorAll("button").forEach((b) => {
   b.onclick = () => { setSetting("frame_activity_alerts", b.dataset.v); renderSettings(); };
 });
+const SOUND_LEVELS = { soft: 0.5, normal: 1, loud: 1.7 };
+const soundPref = () => (getSetting("frame_sound", "normal") in SOUND_LEVELS ? getSetting("frame_sound", "normal") : "normal");
+setSoundLevel(SOUND_LEVELS[soundPref()]);
+$("soundSeg").querySelectorAll("button").forEach((b) => {
+  b.onclick = () => {
+    setSetting("frame_sound", b.dataset.v);
+    setSoundLevel(SOUND_LEVELS[b.dataset.v]);
+    unlockAudio(); ding(); // let them hear it
+    renderSettings();
+  };
+});
 function renderSettings() {
   const act = getSetting("frame_activity_alerts", "on");
   $("actAlertSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === act));
+  $("soundSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === soundPref()));
   $("themeSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.theme === themePref));
   $("swatches").querySelectorAll(".swatch").forEach((b) => b.classList.toggle("on", b.dataset.name === swatch().name));
   $("frameInfo").textContent = `${elderName}'s frame · family code “${code}”`;
 }
-$("settingsBtn").onclick = () => { renderSettings(); openPanel("settings"); };
+$("settingsBtn").onclick = () => { renderSettings(); updatePickCount(); openPanel("settings"); };
+$("choosePhotos").onclick = () => { renderGallery(); openPanel("gallery"); };
 $("settingsDone").onclick = closePanels;
 $("editFrame").onclick = openSetup;
 $("resetBtn").onclick = () => { $("resetConfirm").hidden = false; armPanelTimer(); };
@@ -1059,20 +1093,15 @@ function updateClock() {
 }
 
 // ───────────────────────── slideshow: which photos, how long ─────────────────────────
-// By default, family photos from the last 24 hours are in the slideshow.
-// The gallery can add older ones ("picked") or take any out ("dropped").
+// Every photo is in the slideshow as soon as it arrives, old and new.
+// The gallery (or Settings → Choose photos) can take any out ("dropped").
 const loadIds = (k) => { try { return new Set(JSON.parse(getSetting(k, "[]"))); } catch { return new Set(); } };
-let picked = loadIds("frame_picked"), dropped = loadIds("frame_dropped");
-const saveIds = () => {
-  setSetting("frame_picked", JSON.stringify([...picked].slice(-300)));
-  setSetting("frame_dropped", JSON.stringify([...dropped].slice(-300)));
-};
+let dropped = loadIds("frame_dropped");
+const saveIds = () => setSetting("frame_dropped", JSON.stringify([...dropped].slice(-300)));
 const allPhotos = () => posts.filter((p) => p.kind === "photo" && p.main_url);
-const autoIn = (p) => p.role === "family" && Date.now() - new Date(p.created_at) < DAY;
-const inSlideshow = (p) => !dropped.has(p.id) && (picked.has(p.id) || autoIn(p));
+const inSlideshow = (p) => !dropped.has(p.id);
 function setInSlideshow(p, on) {
-  if (on) { dropped.delete(p.id); if (!autoIn(p)) picked.add(p.id); }
-  else { picked.delete(p.id); if (autoIn(p)) dropped.add(p.id); }
+  if (on) dropped.delete(p.id); else dropped.add(p.id);
   saveIds();
 }
 const slideshowPhotos = () => allPhotos().filter(inSlideshow);
@@ -1198,6 +1227,11 @@ function updatePickCount() {
   const photos = allPhotos();
   const n = photos.filter(inSlideshow).length;
   $("pickCount").textContent = photos.length ? `${n} of ${photos.length} in the slideshow` : "No photos yet";
+  $("setPhotoCount").textContent = !photos.length
+    ? "Every photo your family shares will show here automatically."
+    : n === photos.length
+      ? (n === 1 ? "Your 1 photo is showing." : `All ${n} photos are showing.`) + " New ones join automatically."
+      : `Showing ${n} of ${photos.length} photos. New ones join automatically.`;
 }
 function renderGallery() {
   renderIntervalSeg();
@@ -1252,7 +1286,6 @@ $("galleryBtn").onclick = () => { renderGallery(); openPanel("gallery"); };
 $("galleryDone").onclick = closePanels;
 $("pickAll").onclick = () => { allPhotos().forEach((p) => setInSlideshow(p, true)); renderGallery(); };
 $("pickNone").onclick = () => { allPhotos().forEach((p) => setInSlideshow(p, false)); renderGallery(); };
-$("pickReset").onclick = () => { picked.clear(); dropped.clear(); saveIds(); renderGallery(); };
 
 // ───────────────────────── photo viewer ─────────────────────────
 let viewerIdx = 0;
@@ -1306,7 +1339,7 @@ $("delYes").onclick = async () => {
 function removePost(id) {
   if (!posts.some((p) => p.id === id)) return;
   posts = posts.filter((p) => p.id !== id);
-  if (picked.delete(id) | dropped.delete(id)) saveIds();
+  if (dropped.delete(id)) saveIds();
   if (forced?.post.id === id) forced = null;
   if (!$("gallery").hidden) renderGallery();
   if (!$("viewer").hidden) renderViewer(); // shows the next photo, or closes if none are left
@@ -1393,14 +1426,29 @@ async function message(title, text, spinner, ms) {
 function flash() { const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
 
 // ───────────────────────── start ─────────────────────────
+let awakeListening = false;
 async function keepAwake() {
   try {
-    let lock = await navigator.wakeLock?.request("screen");
+    await navigator.wakeLock?.request("screen");
+    if (awakeListening) return;
+    awakeListening = true;
     document.addEventListener("visibilitychange", async () => {
-      if (document.visibilityState === "visible") lock = await navigator.wakeLock?.request("screen");
+      if (document.visibilityState === "visible") try { await navigator.wakeLock?.request("screen"); } catch {}
     });
   } catch {}
 }
+
+// Frame stays open for days: reload by itself when a new version is published,
+// but only while nothing is going on (Home tab, no panel, call, ride, camera or banner).
+const AUTOSTART = "bb_frame_autostart";
+watchForUpdates({
+  canReload: () =>
+    current === "startScreen" ||
+    (current === "liveScreen" && tab === "home" && !panelOpen && !busy &&
+      !sos?.inCall() && !nearby?.isBusy() && $("alertBar").hidden &&
+      !(forced && forced.until > Date.now())),
+  beforeReload: () => { if (current === "liveScreen") sessionStorage.setItem(AUTOSTART, "1"); },
+});
 
 async function start() {
   applyLook(true);
@@ -1433,12 +1481,21 @@ async function start() {
   care = initCare({ store, alerts, getElderName: () => elderName, openTab, nearby, setBadge: setMedsBadge });
   sos = initEmergency({ store, getElderName: () => elderName, getFamilyNames, onCallChange: () => { updateCorners(); alerts.render(); } });
 
-  $("startScreen").addEventListener("click", () => {
+  const goLive = () => {
     unlockAudio(); keepAwake();
     document.documentElement.requestFullscreen?.().catch(() => {});
     rotIndex = -1; rotNextAt = 0;
     current = null; show("liveScreen"); tick();
-  }, { once: true });
+  };
+  if (sessionStorage.getItem(AUTOSTART)) {
+    // Reloaded by itself after an update: go straight back to the photos.
+    // Sound needs a touch on iPad, so it comes back on with the first tap.
+    sessionStorage.removeItem(AUTOSTART);
+    goLive();
+    document.addEventListener("pointerdown", unlockAudio, { once: true, capture: true });
+  } else {
+    $("startScreen").addEventListener("click", goLive, { once: true });
+  }
   setInterval(tick, 1000);
 }
 start();

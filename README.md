@@ -13,18 +13,20 @@ Live demo: https://windywebuser.github.io/bulletin-board/
 ## The five features
 
 1. **Daily photo feed.** Family members snap a photo or upload one from the gallery and add a short caption. The frame updates in real time and shows the latest photo with the sender's name, the time and a large caption. Grandma can share a moment back with **Share my moment**.
+   - Every photo is in the frame's slideshow automatically, old and new (the last 200). To hide one, untick it in the gallery, or go to **Settings → Photos on the frame → Choose photos**.
 2. **Smart alerts and Today's Meds.**
    - In the family app's **Meds & Reminders** tab you add or edit medicines (name, dosage, time), meal times and upcoming events.
    - The frame shows gentle banners when a medicine, meal or event is due, and also for activities nearby. A banner offers buttons like **✓ I took it** and **Remind me later**.
+   - Each reminder plays a soft "ding-dong" bell when it appears, so Grandma doesn't have to watch the screen. If nobody taps it, it dings again every 5 minutes with a soft glow, up to 4 dings in all. Nearby-activity notes ding only once. **Settings → Reminder sound** sets Soft / Normal / Loud, and tapping a choice plays it. On Safari 17 and later it plays even in silent mode.
    - The **Today's Meds** tab lists today's medicines in large text, and Grandma ticks each one off. The family app shows "✓ Taken" right away.
    - **Test an alert on the frame** in the family app sends a sample banner instantly, which is handy for demos.
 3. **Nearby activity map.**
-   - A Leaflet + OpenStreetMap map, centred on home, with a 3 km circle and clickable activity pins. Each pin shows the title, time, distance and description.
+   - A Leaflet + OpenStreetMap map, centred on home (Institute of Science Tokyo, Ookayama campus), with a 3 km circle and clickable activity pins. Each pin shows the title, time, distance and description. The app keeps its Thai wording and activities; it is a Thai app being used in Japan.
    - **Home**, **Where I am** (GPS) and **Move circle** (tap the map or drag the 🏠) re-centre the circle.
    - The activities are sample data generated around wherever the circle is, so the demo works anywhere.
 4. **Taxi booking (mockup).**
    - **Go to Activity (Book Taxi)** opens a booking with pickup at Home and the activity as the drop-off, plus a fare estimate and the pre-linked saved card.
-   - One tap on **Confirm Ride** starts a simulated ride: "Driver arriving in 4 mins · Toyota Prius · Plate ABC-1234". The car moves on the map, then "Your driver is here!", the trip, and "You've arrived". The family is told when a ride is booked and when Grandma arrives.
+   - One tap on **Confirm Ride** starts a simulated ride: "Driver arriving in 4 mins · Toyota Prius · Plate 品川 500 あ 12-34". The driver is Kenji Tanaka, and the plate is shown as a green Japanese taxi plate. The car moves on the map, then "Your driver is here!", the trip, and "You've arrived". The family is told when a ride is booked and when Grandma arrives.
    - No real taxi is booked and nothing is charged.
 5. **Emergency call (safe mockup).**
    - The red **Emergency Call** button shows big one-tap buttons for the local numbers (Thailand: 🚑 1669, 🚓 191, 🚒 199) and for family members.
@@ -76,7 +78,7 @@ Open http://localhost:8000/frame.html and http://localhost:8000/family.html in t
 
 | Setting | What it is |
 |---|---|
-| `HOME_LOCATION` | Where the map is centred and where the taxi picks up. The default is near Chulalongkorn University, Bangkok; change it to your own campus or the elder's home. |
+| `HOME_LOCATION` | Where the map is centred and where the taxi picks up: Institute of Science Tokyo, Ookayama campus (2-12-1 Ookayama, Meguro City, Tokyo). |
 | `ACTIVITY_RADIUS_KM` | Size of the circle on the map (3 km). |
 | `EMERGENCY_NUMBERS` | The buttons on the Emergency screen (demo only, never dialled). |
 | `SAVED_CARD` | The pre-linked card shown on the taxi booking (display only). |
@@ -90,6 +92,7 @@ Open http://localhost:8000/frame.html and http://localhost:8000/family.html in t
   - Set **Settings → Display & Brightness → Auto-Lock → Never**.
   - The frame's settings (⚙︎, top-right on Home) hold the theme, clock colour, name, family code, and **Nearby activity reminders** On/Off.
   - After 3 minutes without a touch, the frame goes back to Home (Photos) by itself, except during a call.
+  - **Updates arrive by themselves.** Every few minutes the frame checks whether a new version is published. If one is, it reloads quietly while it's idle on Home (no call, ride, reminder or open panel) and goes straight back to the photos. The family app does the same when no sheet or camera is open.
 - **Start over on any device:** open Settings and tap **Reset this device** (under "Start over"). This takes you back to the first page to choose **iPad frame** or **Family app** again. Photos and schedules in the cloud are not touched.
 
 ## Prototype limits (by design, for now)
@@ -108,6 +111,7 @@ frame-alerts.js        frame: the gentle reminder banner (one at a time, by prio
 frame-care.js          frame: Today's Meds and medicine / meal / event reminders
 frame-nearby.js        frame: Nearby Activities map, activity reminders and the taxi mockup
 frame-emergency.js     frame: Emergency Call screen and the mock call
+auto-update.js         frame + family: reload by itself when a new version is published
 family.html            family phone: Photos tab, emergency card, settings
 family-care.js         family phone: Meds & Reminders tab and test alerts
 shared.js              data store (Supabase or local demo), realtime, prompt timing, camera, sounds
@@ -119,4 +123,4 @@ manifest-*.json        "Add to Home Screen" app settings
 icon.svg               app icon
 ```
 
-When you change a `.js` file, bump its `?v=` number where it's imported (`shared.js?v=8`, the `frame-*.js` / `family-care.js` modules are `?v=1`). That way phones and iPads never mix old and new files from the cache.
+When you change a `.js` file, bump its `?v=` number everywhere it's imported. Right now: `shared.js?v=9`, `config.js?v=2`, the `frame-*.js` / `family-care.js` modules `?v=2`, and `auto-update.js?v=1`. That way phones and iPads never mix old and new files from the cache.

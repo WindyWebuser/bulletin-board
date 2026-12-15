@@ -2,7 +2,7 @@
 // Add / edit / delete the elder's medicines, meals and events, see today's
 // medicine ticks from the frame, and send test alerts to the frame for demos.
 
-import { dayKey, atTime, formatHHMM, formatTime } from "./shared.js?v=8";
+import { dayKey, atTime, formatHHMM, formatTime } from "./shared.js?v=9";
 
 const KIND = {
   med: { word: "medicine", name: "Medicine name", namePh: "e.g. Metformin", detail: "Dosage", detailPh: "e.g. 500 mg · 1 tablet after breakfast",

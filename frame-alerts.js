@@ -1,8 +1,10 @@
 // BeNear frame: gentle alert banners (medicine, meals, events, nearby activities).
 // One banner at a time, most important first, sliding in at the top of the
-// frame. Nothing covers the whole screen and nothing beeps more than once.
+// frame. Nothing covers the whole screen. Each banner plays a soft "ding-dong"
+// when it appears, so Grandma doesn't have to watch the screen. If nobody answers
+// it, it dings again every 5 minutes, up to 4 dings in all, with a soft glow.
 
-import { getSetting, setSetting, dayKey, chime } from "./shared.js?v=8";
+import { getSetting, setSetting, dayKey, ding } from "./shared.js?v=9";
 
 /**
  * alert = {
@@ -15,10 +17,10 @@ import { getSetting, setSetting, dayKey, chime } from "./shared.js?v=8";
  *   actions: [{ label, primary, onTap: () => "done" | "snooze" | "keep" | Promise<...> }]
  * }
  */
-export function createAlertCenter(el, { canShow = () => true } = {}) {
+export function createAlertCenter(el, { canShow = () => true, repeatEvery = 5 * 60 * 1000, maxRings = 4 } = {}) {
   const queue = new Map();
   const snoozed = new Map();
-  const chimed = new Set();
+  const rings = new Map(); // key → { n: dings so far, at: last ding time }
   let shownKey = null;
 
   const load = () => {
@@ -31,7 +33,8 @@ export function createAlertCenter(el, { canShow = () => true } = {}) {
   function offer(alert) {
     if (dayKey() !== doneDay) { done = new Set(); doneDay = dayKey(); save(); }
     if (done.has(alert.key) || (snoozed.get(alert.key) || 0) > Date.now()) return;
-    queue.set(alert.key, { priority: 5, remember: true, ...alert });
+    if (!queue.has(alert.key)) rings.delete(alert.key); // back after a snooze, or sent again: ding again
+    queue.set(alert.key, { priority: 5, remember: true, repeat: true, ...alert });
     render();
   }
   function withdraw(key) { if (queue.delete(key)) render(); }
@@ -63,12 +66,21 @@ export function createAlertCenter(el, { canShow = () => true } = {}) {
     const list = [...queue.values()].sort((a, b) => a.priority - b.priority);
     const top = list[0];
     el.querySelector(".alert-more").textContent = list.length > 1 ? `+${list.length - 1} more` : "";
-    if (top.key === shownKey && !el.hidden) return;
+    if (top.key === shownKey && !el.hidden) return ring(top);
     shownKey = top.key;
     build(top);
     el.hidden = false;
-    el.classList.remove("in"); void el.offsetWidth; el.classList.add("in");
-    if (!chimed.has(top.key)) { chimed.add(top.key); chime(); }
+    el.classList.remove("in", "nudge"); void el.offsetWidth; el.classList.add("in");
+    ring(top);
+  }
+
+  function ring(a) {
+    const r = rings.get(a.key), now = Date.now();
+    if (!r) { rings.set(a.key, { n: 1, at: now }); ding(); return; }
+    if (!a.repeat || r.n >= maxRings || now - r.at < repeatEvery) return;
+    r.n++; r.at = now;
+    ding();
+    el.classList.remove("nudge"); void el.offsetWidth; el.classList.add("nudge");
   }
 
   function build(a) {

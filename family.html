@@ -328,8 +328,9 @@
 import {
   IS_DEMO, createStore, getSetting, setSetting, currentPrompt, scheduledPromptTime, isLateNow, isToday,
   DualCamera, formatTime, timeAgo, chime, unlockAudio, rotateBlob, startTiltTracking, resetDevice,
-} from "./shared.js?v=8";
-import { initFamilyCare } from "./family-care.js?v=1";
+} from "./shared.js?v=9";
+import { initFamilyCare } from "./family-care.js?v=2";
+import { watchForUpdates } from "./auto-update.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 let myName = getSetting("fam_name");
@@ -681,6 +682,14 @@ function checkPrompt() {
     lastPromptAt = p.at.getTime();
   }
 }
+
+// Pick up a new version by itself, but never while a sheet, the camera,
+// an emergency card or a text box is in use.
+watchForUpdates({
+  canReload: () =>
+    !["sheet", "itemSheet", "cam"].some((id) => $(id).classList.contains("show")) &&
+    $("sosCard").hidden && !document.activeElement?.matches("input, textarea, select"),
+});
 
 // ── start ──
 async function start() {

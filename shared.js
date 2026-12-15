@@ -8,7 +8,7 @@
 import {
   SUPABASE_URL, SUPABASE_ANON_KEY,
   PROMPT_START_HOUR, PROMPT_END_HOUR, PROMPT_WINDOW_MIN,
-} from "./config.js";
+} from "./config.js?v=2";
 
 export const IS_DEMO = !SUPABASE_URL || !SUPABASE_ANON_KEY;
 const BUCKET = "photos";
@@ -219,7 +219,7 @@ async function createSupabaseStore(code) {
     code,
     async list() {
       const { data, error } = await sb.from("posts").select("*")
-        .eq("family_code", code).order("created_at", { ascending: false }).limit(60);
+        .eq("family_code", code).order("created_at", { ascending: false }).limit(200);
       if (error) throw error;
       return data.map(toPost);
     },
@@ -509,29 +509,57 @@ export function timeAgo(iso) {
   return new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
 
-let audioCtx;
+let audioCtx, soundLevel = 1;
+/** Scales every sound: 0.5 soft, 1 normal, 1.7 loud (the frame's "Reminder sound" setting). */
+export function setSoundLevel(level) { soundLevel = level; }
+
+function audio() {
+  // Safari 17+: play even when the iPad is in silent mode, so reminders are heard.
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+  audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state !== "running") { try { audioCtx.resume()?.catch?.(() => {}); } catch {} }
+  return audioCtx;
+}
+
 /** Soft sine tones: [[frequency, startDelaySec, lengthSec], ...]. Needs one tap on the page first (browser rule). */
 export function playTones(notes, volume = 0.18) {
   try {
-    audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
-    const now = audioCtx.currentTime;
+    const ac = audio(), now = ac.currentTime;
     notes.forEach(([freq, delay, len = 1.4]) => {
-      const o = audioCtx.createOscillator();
-      const g = audioCtx.createGain();
+      const o = ac.createOscillator();
+      const g = ac.createGain();
       o.type = "sine"; o.frequency.value = freq;
       g.gain.setValueAtTime(0, now + delay);
-      g.gain.linearRampToValueAtTime(volume, now + delay + 0.04);
+      g.gain.linearRampToValueAtTime(volume * soundLevel, now + delay + 0.04);
       g.gain.exponentialRampToValueAtTime(0.0001, now + delay + len);
-      o.connect(g).connect(audioCtx.destination);
+      o.connect(g).connect(ac.destination);
       o.start(now + delay); o.stop(now + delay + len + 0.1);
     });
   } catch {}
 }
 /** A soft two-note chime. */
 export function chime() { playTones([[659.25, 0], [880, 0.28]]); }
-export function unlockAudio() {
-  try { audioCtx ??= new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch {}
+
+/** One soft bell strike: a sine plus a few quieter overtones that fade out slowly. */
+function bell(freq, delay, volume) {
+  try {
+    const ac = audio(), t = ac.currentTime + delay;
+    [[1, 1], [2, 0.28], [3, 0.1], [4.16, 0.04]].forEach(([mult, amp]) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      const len = 2.8 / Math.sqrt(mult);
+      o.type = "sine"; o.frequency.value = freq * mult;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(volume * amp * soundLevel, t + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      o.connect(g).connect(ac.destination);
+      o.start(t); o.stop(t + len + 0.05);
+    });
+  } catch {}
 }
+/** A gentle "ding-dong" for reminders: enough to make Grandma look up, never startling. */
+export function ding() { bell(1046.5, 0, 0.16); bell(784, 0.5, 0.16); }
+
+export function unlockAudio() { try { audio(); } catch {} }
 
 export function escapeHTML(s = "") {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

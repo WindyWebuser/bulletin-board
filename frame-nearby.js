@@ -5,8 +5,8 @@
 // are "found" around wherever the circle is, so the demo works anywhere: at
 // home, at the university, or at a spot tapped on the map.
 
-import { HOME_LOCATION, ACTIVITY_RADIUS_KM, SAVED_CARD } from "./config.js";
-import { getSetting, setSetting, dayKey, formatTime, chime } from "./shared.js?v=8";
+import { HOME_LOCATION, ACTIVITY_RADIUS_KM, SAVED_CARD } from "./config.js?v=2";
+import { getSetting, setSetting, dayKey, formatTime, chime } from "./shared.js?v=9";
 
 const LEAFLET = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/";
 const MIN = 60 * 1000;
@@ -110,7 +110,12 @@ export function initNearby({ store, getElderName, openTab }) {
   let L = null, map = null, circle = null, centerMarker = null, pins = new Map(), routeLine = null, carMarker = null, moving = false;
 
   function loadCenter() {
-    try { const c = JSON.parse(getSetting("frame_center", "null")); if (c?.lat) return c; } catch {}
+    try {
+      const c = JSON.parse(getSetting("frame_center", "null"));
+      // A pinned spot or GPS position is kept, unless it is far from Home
+      // (for example from before Home moved city in config.js).
+      if (c?.lat && c.kind !== "home" && distanceKm(c, home) < 50) return c;
+    } catch {}
     return { ...home, kind: "home" };
   }
   const centerName = () => (center.kind === "home" ? HOME_LOCATION.label || "Home" : center.kind === "gps" ? "Where you are" : "Your pinned spot");
@@ -302,7 +307,17 @@ export function initNearby({ store, getElderName, openTab }) {
   }
 
   // ── ride simulation (sped up for demos) ──
-  const DRIVER = { name: "Somchai", rating: "4.9", car: "Toyota Prius", colour: "White", plate: "ABC-1234" };
+  // The demo runs in Tokyo: a Japanese driver and a green business-taxi plate
+  // (Shinagawa is the plate region for Meguro).
+  const DRIVER = { name: "Kenji Tanaka", rating: "4.9", car: "Toyota Prius", colour: "White",
+    plate: { area: "品川", cls: "500", kana: "あ", num: "12-34" } };
+  const plateText = () => { const p = DRIVER.plate; return `${p.area} ${p.cls} ${p.kana} ${p.num}`; };
+  const plateEl = () => {
+    const p = DRIVER.plate;
+    const el = h("span", "plate jp", [h("small", "", `${p.area} ${p.cls}`), h("b", "", `${p.kana} ${p.num}`)]);
+    el.setAttribute("aria-label", `Plate ${plateText()}`);
+    return el;
+  };
   function startRide(a) {
     const trip = tripEstimate(a.km);
     const eta = 4;
@@ -380,8 +395,8 @@ export function initNearby({ store, getElderName, openTab }) {
     }[stage];
     const small = {
       finding: "This only takes a moment.",
-      coming: `${DRIVER.car} · Plate ${DRIVER.plate}`,
-      here: `Please go outside. Look for the ${DRIVER.colour.toLowerCase()} ${DRIVER.car}, plate ${DRIVER.plate}.`,
+      coming: `${DRIVER.car} · Plate ${plateText()}`,
+      here: `Please go outside. Look for the ${DRIVER.colour.toLowerCase()} ${DRIVER.car} with the green plate ${plateText()}.`,
       trip: `Arriving at about ${ride.arriveBy ? formatTime(ride.arriveBy) : ""} · ${a.place}`,
       arrived: `Enjoy ${a.title}! Paid with ${SAVED_CARD}.`,
     }[stage];
@@ -392,9 +407,9 @@ export function initNearby({ store, getElderName, openTab }) {
     );
     if (stage !== "finding") {
       side.append(h("div", "driver-card", [
-        h("span", "driver-face", "🧑🏽‍✈️"),
-        h("div", "", [h("b", "", `${DRIVER.name} ★ ${DRIVER.rating}`), h("span", "", `${DRIVER.colour} ${DRIVER.car}`)]),
-        h("b", "plate", DRIVER.plate),
+        h("span", "driver-face", "🧑‍✈️"),
+        h("div", "", [h("b", "", DRIVER.name), h("span", "", `★ ${DRIVER.rating} · ${DRIVER.colour} ${DRIVER.car}`)]),
+        plateEl(),
       ]));
     }
     const prog = h("div", "ride-steps");
@@ -427,7 +442,7 @@ export function initNearby({ store, getElderName, openTab }) {
     const mins = o ? Math.round((o.start - Date.now()) / MIN) : 0;
     const when = !o ? "" : o.live ? "is on now" : mins <= 60 && dayKey(o.start) === dayKey() ? `starts in ${mins} min` : `· ${whenText(a)}`;
     return {
-      key: `act:${a.id}:${dayKey()}`, tone: "activity", priority: 4, icon: a.icon,
+      key: `act:${a.id}:${dayKey()}`, tone: "activity", priority: 4, icon: a.icon, repeat: false,
       until: o ? o.end.getTime() : undefined,
       title: `${a.title} ${when}`.trim(),
       text: `Nearby: ${a.place} · ${kmText(a.km)} away`,

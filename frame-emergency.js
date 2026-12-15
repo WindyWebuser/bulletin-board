@@ -4,8 +4,8 @@
 // The family's phones are told right away (live message), which is the part
 // that would matter in the real product.
 
-import { EMERGENCY_NUMBERS } from "./config.js";
-import { playTones, chime } from "./shared.js?v=8";
+import { EMERGENCY_NUMBERS } from "./config.js?v=2";
+import { playTones, chime } from "./shared.js?v=9";
 
 export function initEmergency({ store, getElderName, getFamilyNames, onCallChange }) {
   const $ = (id) => document.getElementById(id);
