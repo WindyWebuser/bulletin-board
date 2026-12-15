@@ -4,7 +4,7 @@
 // when it appears, so Grandma doesn't have to watch the screen. If nobody answers
 // it, it dings again every 5 minutes, up to 4 dings in all, with a soft glow.
 
-import { getSetting, setSetting, dayKey, ding } from "./shared.js?v=9";
+import { getSetting, setSetting, dayKey, ding } from "./shared.js?v=10";
 
 /**
  * alert = {

@@ -509,13 +509,17 @@ export function timeAgo(iso) {
   return new Date(iso).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 }
 
-let audioCtx, soundLevel = 1;
+let audioCtx, soundLevel = 1, playback = false;
 /** Scales every sound: 0.5 soft, 1 normal, 1.7 loud (the frame's "Reminder sound" setting). */
 export function setSoundLevel(level) { soundLevel = level; }
+/**
+ * Frame only: play even when the iPad is in silent mode (Safari 17+), so reminders
+ * and calls are heard. Phones don't use this, so the app never pauses someone's music.
+ */
+export function preferPlaybackAudio() { playback = true; }
 
 function audio() {
-  // Safari 17+: play even when the iPad is in silent mode, so reminders are heard.
-  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
+  try { if (playback && navigator.audioSession) navigator.audioSession.type = "playback"; } catch {}
   audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
   if (audioCtx.state !== "running") { try { audioCtx.resume()?.catch?.(() => {}); } catch {} }
   return audioCtx;

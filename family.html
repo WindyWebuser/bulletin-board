@@ -167,6 +167,40 @@
   .seg button { flex: 1; border: 0; background: transparent; color: var(--ink); font: 600 15px var(--sans); padding: 10px; border-radius: 10px; }
   .seg button.on { background: var(--accent); color: #fff; }
   .row2 { display: flex; gap: 10px; }
+
+  /* Call tab + full-screen call (demo, no voice) */
+  .call-card { text-align: center; padding: 24px 18px; }
+  .call-card .hint { word-break: normal; font-size: 14px; }
+  .big-call { width: 100%; font-size: 20px; padding: 20px; border-radius: 18px; margin: 16px 0 10px; background: #2e9e5b; color: #fff; }
+  .big-call:disabled { opacity: .5; }
+  #callLayer { z-index: 40; color: #fff; text-align: center; background: radial-gradient(circle at 50% 30%, #2d2a26, #0f0d0b 75%);
+    padding: calc(env(safe-area-inset-top) + 64px) 24px calc(env(safe-area-inset-bottom) + 36px); }
+  #callLayer.show { display: flex; flex-direction: column; align-items: center; }
+  #callLayer.emergency { background: radial-gradient(circle at 50% 30%, #5a1d17, #170908 75%); }
+  .cl-demo { position: absolute; top: calc(env(safe-area-inset-top) + 14px); left: 50%; transform: translateX(-50%); white-space: nowrap;
+    background: #fff3cd; color: #5c4400; font-weight: 700; font-size: 13px; padding: 6px 14px; border-radius: 99px; }
+  .cl-badge { background: #d93025; color: #fff; font-weight: 700; font-size: 15px; padding: 6px 14px; border-radius: 99px; margin-bottom: 18px; }
+  .cl-avatar { position: relative; width: 124px; height: 124px; border-radius: 50%; background: #c4673a; display: grid; place-items: center; font-size: 62px; margin: 8px 0 18px; }
+  .cl-avatar::before, .cl-avatar::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 3px solid rgba(255,255,255,.5); animation: clRing 2s ease-out infinite; }
+  .cl-avatar::after { animation-delay: 1s; }
+  @keyframes clRing { from { transform: scale(1); opacity: .85; } to { transform: scale(1.8); opacity: 0; } }
+  #callLayer[data-state="connected"] .cl-avatar { background: #2e7d4f; }
+  #callLayer[data-state="connected"] .cl-avatar::before, #callLayer[data-state="connected"] .cl-avatar::after,
+  #callLayer[data-state="ended"] .cl-avatar::before, #callLayer[data-state="ended"] .cl-avatar::after { animation: none; opacity: 0; }
+  #callLayer[data-state="ended"] .cl-avatar { background: #5b4a40; }
+  .cl-name { font: 600 36px var(--serif); margin: 0; }
+  .cl-status { font-size: 20px; font-weight: 600; margin: 8px 0 0; opacity: .9; font-variant-numeric: tabular-nums; }
+  #callLayer[data-state="connected"] .cl-status, #callLayer[data-state="incoming"] .cl-status { color: #8fe3ad; opacity: 1; }
+  .cl-note { font-size: 14px; opacity: .75; margin: 10px 0 0; max-width: 320px; }
+  .cl-actions { margin-top: auto; display: flex; justify-content: center; gap: 72px; width: 100%; }
+  .cl-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; background: none; border: 0; color: #fff; font: 600 15px var(--sans); }
+  .cl-btn .circ { width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center; font-size: 34px; }
+  .cl-btn.accept .circ { background: #2e9e5b; animation: clPulse 1.6s ease-in-out infinite; }
+  .cl-btn.decline .circ { background: #d93025; }
+  .cl-btn.decline .circ span { display: inline-block; transform: rotate(135deg); }
+  @keyframes clPulse { 50% { transform: scale(1.08); } }
+  .cl-onway { margin-top: 22px; border: 0; background: #fff; color: #b3261e; font: 700 16px var(--sans); padding: 14px 22px; border-radius: 99px; }
+  .cl-onway:disabled { background: rgba(255,255,255,.2); color: #fff; }
   .row2 .field { flex: 1; min-width: 0; }
   .sos-card { border-radius: 20px; padding: 16px; margin-bottom: 16px; background: #b3261e; color: #fff; box-shadow: 0 10px 30px rgba(179,38,30,.3); }
   .sos-card.ended { background: #5b4a40; box-shadow: none; }
@@ -237,6 +271,20 @@
       </section>
     </div>
   </div>
+
+  <!-- Call tab -->
+  <div id="callView" hidden>
+    <section class="card call-card">
+      <h3>Call <span class="elder-name">Grandma</span></h3>
+      <p class="hint" style="margin-top:6px"><span class="elder-name">Grandma</span>'s frame rings with big Accept and Decline buttons. When either of you hangs up, the call ends on both.</p>
+      <button class="btn big-call" id="callElderBtn">📞 Call <span class="elder-name">Grandma</span></button>
+      <p class="hint">Demo call: no voice is sent. Keep BeNear open to receive calls from the frame.</p>
+    </section>
+    <section class="card">
+      <h3>Recent calls</h3>
+      <div class="items" id="recentCalls" style="margin-top:6px"></div>
+    </section>
+  </div>
 </div>
 
 <button class="fab" id="fab" aria-label="Take your BeNear photo"></button>
@@ -244,7 +292,24 @@
 <nav class="tabbar" id="tabbar">
   <button class="on" data-tab="photos"><span class="ti">📷</span>Photos</button>
   <button data-tab="care"><span class="ti">💊</span>Meds &amp; Reminders</button>
+  <button data-tab="call"><span class="ti">📞</span>Call</button>
 </nav>
+
+<!-- Pretend call with the frame (no voice) -->
+<div class="layer" id="callLayer" data-state="ringing">
+  <span class="cl-demo">Demo call · no voice</span>
+  <span class="cl-badge" id="clBadge" hidden>🚨 Emergency call</span>
+  <div class="cl-avatar">👵</div>
+  <p class="cl-name" id="clName"></p>
+  <p class="cl-status" id="clStatus"></p>
+  <p class="cl-note" id="clNote"></p>
+  <button class="cl-onway" id="clOnway" hidden>❤️ I'm on my way</button>
+  <div class="cl-actions">
+    <button class="cl-btn decline" id="clDecline"><span class="circ"><span>📞</span></span>Decline</button>
+    <button class="cl-btn accept" id="clAccept"><span class="circ">📞</span>Accept</button>
+    <button class="cl-btn decline" id="clEnd"><span class="circ"><span>📞</span></span>End call</button>
+  </div>
+</div>
 
 <!-- Add / edit a medicine, meal or event -->
 <div class="layer" id="itemSheet">
@@ -328,8 +393,9 @@
 import {
   IS_DEMO, createStore, getSetting, setSetting, currentPrompt, scheduledPromptTime, isLateNow, isToday,
   DualCamera, formatTime, timeAgo, chime, unlockAudio, rotateBlob, startTiltTracking, resetDevice,
-} from "./shared.js?v=9";
-import { initFamilyCare } from "./family-care.js?v=2";
+} from "./shared.js?v=10";
+import { initFamilyCare } from "./family-care.js?v=3";
+import { initFamilyCall } from "./family-call.js?v=1";
 import { watchForUpdates } from "./auto-update.js?v=1";
 
 const $ = (id) => document.getElementById(id);
@@ -614,14 +680,16 @@ $("send").onclick = async () => {
 };
 function flash() { const f = $("flash"); f.classList.remove("go"); void f.offsetWidth; f.classList.add("go"); }
 
-// ── tabs: Photos · Meds & Reminders ──
-let care = null;
+// ── tabs: Photos · Meds & Reminders · Call ──
+let care = null, calls = null;
 function setTab(t) {
   $("photosView").hidden = t !== "photos";
   $("careView").hidden = t !== "care";
+  $("callView").hidden = t !== "call";
   $("fab").hidden = t !== "photos";
   document.querySelectorAll("#tabbar button").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
   if (t === "care") care?.render();
+  if (t === "call") calls?.render();
   scrollTo(0, 0);
 }
 document.querySelectorAll("#tabbar button").forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
@@ -687,7 +755,7 @@ function checkPrompt() {
 // an emergency card or a text box is in use.
 watchForUpdates({
   canReload: () =>
-    !["sheet", "itemSheet", "cam"].some((id) => $(id).classList.contains("show")) &&
+    !["sheet", "itemSheet", "cam", "callLayer"].some((id) => $(id).classList.contains("show")) &&
     $("sosCard").hidden && !document.activeElement?.matches("input, textarea, select"),
 });
 
@@ -708,6 +776,7 @@ async function start() {
   store.onDelete(removePost); // someone (or the frame) deleted a post
   store.onLive(onLive);
   care = initFamilyCare({ store, getMyName: () => myName, getElderName: () => elderName, toast, notify });
+  calls = initFamilyCall({ store, getMyName: () => myName, getElderName: () => elderName, notify });
   render();
   setInterval(() => { checkPrompt(); render(); }, 1000);
 }

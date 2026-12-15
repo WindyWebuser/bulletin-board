@@ -480,6 +480,32 @@
   .call-end .btn-circle { width: 120px; height: 120px; border-radius: 50%; background: #d93025; display: grid; place-items: center; font-size: 52px;
     box-shadow: 0 8px 30px rgba(217,48,37,.5); }
   .call-end .btn-circle span { display: inline-block; transform: rotate(135deg); }
+  /* someone is calling the frame: big Decline / Accept */
+  .call-actions { display: flex; gap: clamp(60px, 12vmin, 120px); margin-top: 14px; }
+  .call-btn { display: flex; flex-direction: column; align-items: center; gap: 10px; background: none; border: 0; color: #fff; font: 700 24px var(--sans); }
+  .call-btn .btn-circle { width: 136px; height: 136px; border-radius: 50%; display: grid; place-items: center; font-size: 58px; }
+  .call-btn.accept .btn-circle { background: #2e9e5b; box-shadow: 0 8px 30px rgba(46,158,91,.5); animation: acceptPulse 1.6s ease-in-out infinite; }
+  .call-btn.decline .btn-circle { background: #d93025; box-shadow: 0 8px 30px rgba(217,48,37,.5); }
+  .call-btn.decline .btn-circle span { display: inline-block; transform: rotate(135deg); }
+  @keyframes acceptPulse { 50% { transform: scale(1.07); } }
+  .call-screen[data-state="incoming"] .call-avatar { background: #2e7d4f; }
+  .call-screen[data-state="incoming"] .call-status { color: #8fe3ad; opacity: 1; }
+  .call-screen[data-state="ended"] .call-avatar { background: #5b4a40; }
+  .call-screen[data-state="ended"] .call-avatar::before, .call-screen[data-state="ended"] .call-avatar::after { animation: none; opacity: 0; }
+
+  /* "Did you say help?" countdown */
+  .help-prompt { position: absolute; inset: 0; z-index: 38; display: grid; place-items: center; background: rgba(20,10,8,.55);
+    -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fade .3s ease; }
+  .help-card { width: min(720px, 88%); background: var(--panel); color: var(--ink); border-radius: 36px; padding: 40px 44px; text-align: center; box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+  .help-card h2 { font: 600 clamp(36px, 5.4vmin, 52px) var(--serif); margin: 0 0 8px; }
+  .help-card p { font-size: clamp(22px, 3.2vmin, 28px); margin: 0 0 12px; color: var(--ink-soft); }
+  .help-count { font: 800 clamp(70px, 12vmin, 120px)/1 var(--sans); color: #b3261e; margin: 0 0 28px; font-variant-numeric: tabular-nums; }
+  .help-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .help-btns button { min-height: 100px; border-radius: 26px; border: 0; font: 700 clamp(24px, 3.4vmin, 30px) var(--sans); }
+  .help-call { background: #b3261e; color: #fff; }
+  .help-ok { background: var(--mat); color: var(--ink); box-shadow: inset 0 0 0 3px var(--line); }
+  .sos-voice { margin: 10px 0 0; font: 700 clamp(18px, 2.5vmin, 22px) var(--sans); color: #a3221b; }
+  :root[data-theme="dark"] .sos-voice { color: #ff8a80; }
 
   /* Gentle alert banner */
   .alert-bar { position: absolute; top: 2.5vmin; left: 50%; z-index: 30; width: min(760px, 66%); transform: translate(-50%, -150%);
@@ -686,6 +712,14 @@
         <p class="sub">A gentle ding when a reminder appears, and again every 5 minutes until someone taps it (up to 4 dings). Tap a choice to hear it.</p>
       </div>
       <div class="set-sec">
+        <h3>Listen for “help”</h3>
+        <div class="seg" id="voiceSeg">
+          <button data-v="on">On</button>
+          <button data-v="off">Off</button>
+        </div>
+        <p class="sub" id="voiceStatus"></p>
+      </div>
+      <div class="set-sec">
         <h3>This frame</h3>
         <p class="sub" id="frameInfo" style="margin:0 0 12px"></p>
         <button class="big-btn plain compact" id="editFrame">Change name or family code</button>
@@ -763,7 +797,8 @@
 
   <section id="sosTab" class="tab-layer" hidden>
     <div class="tab-head sos-head">
-      <div><h2>Emergency</h2><p class="sub big">Tap who you want to call.</p></div>
+      <div><h2>Emergency</h2><p class="sub big">Tap who you want to call.</p>
+        <p class="sos-voice" id="sosVoiceHint" hidden>🎙 Or just say “help”, and your family's phones will ring.</p></div>
       <span class="sos-demo">Demo mode · no real call is made</span>
     </div>
     <div class="sos-body">
@@ -816,18 +851,36 @@
     <p class="call-ack" id="callAck"></p>
     <p class="call-note" id="callNote"></p>
     <button class="call-end" id="callEnd"><span class="btn-circle"><span>📞</span></span>End call</button>
+    <div class="call-actions" id="callIncoming" hidden>
+      <button class="call-btn decline" id="callDecline"><span class="btn-circle"><span>📞</span></span>Decline</button>
+      <button class="call-btn accept" id="callAccept"><span class="btn-circle"><span>📞</span></span>Accept</button>
+    </div>
+  </div>
+
+  <!-- heard "help": short countdown before the family's phones ring -->
+  <div class="help-prompt" id="helpPrompt" hidden>
+    <div class="help-card" role="alertdialog" aria-labelledby="helpTitle">
+      <h2 id="helpTitle">Did you say “help”?</h2>
+      <p>Calling your family in</p>
+      <div class="help-count" id="helpCount">10</div>
+      <div class="help-btns">
+        <button class="help-ok" id="helpOk">I'm OK</button>
+        <button class="help-call" id="helpCallNow">📞 Call now</button>
+      </div>
+    </div>
   </div>
 </div>
 
 <script type="module">
 import {
   IS_DEMO, createStore, getSetting, setSetting, currentPrompt, isLateNow, isToday, dayKey,
-  DualCamera, formatTime, chime, ding, setSoundLevel, unlockAudio, sleep, resetDevice,
-} from "./shared.js?v=9";
-import { createAlertCenter } from "./frame-alerts.js?v=2";
-import { initCare } from "./frame-care.js?v=2";
-import { initNearby } from "./frame-nearby.js?v=2";
-import { initEmergency } from "./frame-emergency.js?v=2";
+  DualCamera, formatTime, chime, ding, setSoundLevel, preferPlaybackAudio, unlockAudio, sleep, resetDevice,
+} from "./shared.js?v=10";
+import { createAlertCenter } from "./frame-alerts.js?v=3";
+import { initCare } from "./frame-care.js?v=3";
+import { initNearby } from "./frame-nearby.js?v=3";
+import { initEmergency } from "./frame-emergency.js?v=3";
+import { initVoiceHelp } from "./frame-voice.js?v=1";
 import { watchForUpdates } from "./auto-update.js?v=1";
 
 const $ = (id) => document.getElementById(id);
@@ -840,7 +893,8 @@ let clockOn = getSetting("frame_clock", "on") !== "off";
 // BeNear tabs on the bottom bar: home (the photo frame) · meds · nearby · sos
 const TABS = { meds: "medsTab", nearby: "nearbyTab", sos: "sosTab" };
 let tab = "home", lastTouch = Date.now();
-let alerts = null, care = null, nearby = null, sos = null; // started once connected
+let alerts = null, care = null, nearby = null, sos = null, voice = null; // started once connected
+preferPlaybackAudio(); // the frame's dings and calls play even in silent mode
 
 // ── settings: a link like frame.html?code=abc&name=Grandma sets them once.
 // The params are then removed from the address bar, so reloading (or a
@@ -1047,10 +1101,53 @@ $("soundSeg").querySelectorAll("button").forEach((b) => {
     renderSettings();
   };
 });
+// Listen for "help"
+const voiceOn = () => getSetting("frame_voice", "on") !== "off";
+$("voiceSeg").querySelectorAll("button").forEach((b) => {
+  b.onclick = () => { setSetting("frame_voice", b.dataset.v); voice?.enable(b.dataset.v === "on"); renderSettings(); };
+});
+function renderVoice() {
+  const supported = !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  const st = voice ? voice.status() : supported ? "off" : "unsupported";
+  $("voiceSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === (voiceOn() ? "on" : "off")));
+  $("voiceStatus").textContent = {
+    unsupported: "This browser can't listen for words. On iPad, use Safari.",
+    blocked: "Can't listen yet: allow the microphone for this site, and make sure Siri or Dictation is turned on in the iPad's Settings. Then tap On again.",
+    listening: "🎙 Listening now. Say “help” and, after a 10-second countdown you can cancel, the family's phones ring.",
+    starting: "Starting to listen…",
+    off: voiceOn() ? "Starts listening when the frame starts. If it stopped, tap the screen." : "Off. The frame isn't listening.",
+  }[st];
+  $("sosVoiceHint").hidden = st !== "listening";
+}
+
+// Heard "help": count down from 10, then ring every family phone.
+let helpTimer = null;
+function askHelp() {
+  if (!sos || sos.inCall() || !$("helpPrompt").hidden || current === "startScreen" || current === "setupScreen") return;
+  closePanels();
+  openTab("sos");
+  let left = 10;
+  $("helpCount").textContent = left;
+  $("helpPrompt").hidden = false;
+  ding();
+  helpTimer = setInterval(() => {
+    left--;
+    $("helpCount").textContent = Math.max(0, left);
+    if (left === 5) ding();
+    if (left <= 0) callForHelp();
+  }, 1000);
+}
+function closeHelp() { clearInterval(helpTimer); $("helpPrompt").hidden = true; }
+function callForHelp() { closeHelp(); sos?.callFamily(null, { reason: "voice" }); }
+$("helpOk").onclick = closeHelp;
+$("helpCallNow").onclick = callForHelp;
+document.addEventListener("pointerdown", () => voice?.kick(), true);
+
 function renderSettings() {
   const act = getSetting("frame_activity_alerts", "on");
   $("actAlertSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === act));
   $("soundSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === soundPref()));
+  renderVoice();
   $("themeSeg").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.theme === themePref));
   $("swatches").querySelectorAll(".swatch").forEach((b) => b.classList.toggle("on", b.dataset.name === swatch().name));
   $("frameInfo").textContent = `${elderName}'s frame · family code “${code}”`;
@@ -1470,7 +1567,7 @@ watchForUpdates({
   canReload: () =>
     current === "startScreen" ||
     (current === "liveScreen" && tab === "home" && !panelOpen && !busy &&
-      !sos?.inCall() && !nearby?.isBusy() && $("alertBar").hidden &&
+      !sos?.inCall() && !nearby?.isBusy() && $("alertBar").hidden && $("helpPrompt").hidden &&
       !(forced && forced.until > Date.now())),
   beforeReload: () => { if (current === "liveScreen") sessionStorage.setItem(AUTOSTART, "1"); },
 });
@@ -1505,9 +1602,13 @@ async function start() {
   nearby = initNearby({ store, getElderName: () => elderName, openTab });
   care = initCare({ store, alerts, getElderName: () => elderName, openTab, nearby, setBadge: setMedsBadge });
   sos = initEmergency({ store, getElderName: () => elderName, getFamilyNames, onCallChange: () => { updateCorners(); alerts.render(); } });
+  voice = initVoiceHelp({ onHelp: askHelp });
+  voice.onStatus(renderVoice);
+  renderVoice();
 
   const goLive = () => {
     unlockAudio(); keepAwake();
+    if (voiceOn()) voice.enable(true);
     document.documentElement.requestFullscreen?.().catch(() => {});
     rotIndex = -1; rotNextAt = 0;
     current = null; show("liveScreen"); tick();

@@ -6,7 +6,7 @@
 // home, at the university, or at a spot tapped on the map.
 
 import { HOME_LOCATION, ACTIVITY_RADIUS_KM, SAVED_CARD } from "./config.js?v=2";
-import { getSetting, setSetting, dayKey, formatTime, chime } from "./shared.js?v=9";
+import { getSetting, setSetting, dayKey, formatTime, chime } from "./shared.js?v=10";
 
 const LEAFLET = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/";
 const MIN = 60 * 1000;

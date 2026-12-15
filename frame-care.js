@@ -1,7 +1,7 @@
 // BeNear frame: the "Today's Meds" tab and the gentle reminders for
 // medicines, meals and events (set up by the family in their app).
 
-import { dayKey, atTime, formatHHMM, formatTime } from "./shared.js?v=9";
+import { dayKey, atTime, formatHHMM, formatTime } from "./shared.js?v=10";
 
 const MIN = 60 * 1000;
 const MED_WINDOW = 60 * MIN;    // a medicine reminder stays up to an hour (or until ticked)

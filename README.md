@@ -7,7 +7,7 @@ Live demo: https://windywebuser.github.io/bulletin-board/
 | Page | Runs on | What it does |
 |---|---|---|
 | `frame.html` | iPad inside the wooden frame | A full-screen photo frame with a clock. A bottom bar has four big buttons: **Home (Photos)**, **Today's Meds**, **Nearby Activities** and **Emergency Call**. Gentle reminder banners slide in from the top. |
-| `family.html` | Family members' phones | Two tabs. **Photos** lets you take or upload a photo with a caption. **Meds & Reminders** lets you manage medicines, meals and events, and send test alerts to the frame. |
+| `family.html` | Family members' phones | Three tabs. **Photos** lets you take or upload a photo with a caption. **Meds & Reminders** lets you manage medicines, meals and events, and send test alerts to the frame. **Call** rings Grandma's frame. |
 | `index.html` | Any device, the first time | Choose whether this device is the **iPad frame** or the **Family app**. |
 
 ## The five features
@@ -29,11 +29,16 @@ Live demo: https://windywebuser.github.io/bulletin-board/
    - **Go to Activity (Book Taxi)** opens a booking with pickup at Home and the activity as the drop-off, plus a fare estimate and the pre-linked saved card.
    - One tap on **Confirm Ride** starts a simulated ride: "Driver arriving in 4 mins · Toyota Prius · Plate 品川 500 あ 12-34". The driver is Kenji Tanaka, and the plate is shown as a green Japanese taxi plate. The car moves on the map, then "Your driver is here!", the trip, and "You've arrived". The family is told when a ride is booked and when Grandma arrives.
    - No real taxi is booked and nothing is charged.
-5. **Emergency call (safe mockup).**
-   - The red **Emergency Call** button shows big one-tap buttons for the local numbers (Thailand: 🚑 1669, 🚓 191, 🚒 199) and for family members.
-   - A tap plays a ringing tone, then shows "Connected" with a call timer.
-   - The family's phones show a red "Grandma pressed Emergency" card with **Answer** / **I'm on my way**, and the reply appears on Grandma's call screen.
-   - **Nothing is ever dialled.** There are no `tel:` links, and the screen says it is a demo call.
+5. **Emergency call and family calls (safe mockup, no voice).**
+   - The red **Emergency Call** button shows big one-tap buttons for the local numbers (Thailand: 🚑 1669, 🚓 191, 🚒 199), **Call my family** (rings every phone) and one button per family member.
+   - Emergency numbers: a ringing tone, then "Connected" with a call timer. The family's phones show a red "Grandma pressed Emergency" card with **I'm on my way**, and the reply appears on Grandma's call screen.
+   - Family calls go **both ways** and stay in step on every device:
+     - From the frame, the family's phones show a full-screen incoming call with **Accept** / **Decline** and a ringtone. The first phone to accept takes the call; the other phones stop ringing and say who answered.
+     - From a phone, the new **Call** tab rings Grandma's frame, which shows big **Accept** / **Decline** buttons.
+     - Both sides show "Connected" with the same timer. **Hanging up on either side ends the call on both.** If nobody answers in 30 seconds, the caller sees "No answer". If a device loses its connection, the other side shows "Call dropped" after about 15 seconds.
+     - A phone only rings while the BeNear family app is open (see Prototype limits).
+   - **Say “help”.** The frame listens for the word "help" (Settings → **Listen for “help”**, on by default). When it hears it, it opens the Emergency screen and shows "Did you say “help”? Calling your family in 10" with **I'm OK** and **Call now**. If nobody cancels, every family phone rings with a "Grandma said “help”" badge. On iPad this needs Safari, the microphone allowed for the site, and Siri or Dictation turned on (iPad Settings). Safari stops listening now and then; the frame starts again by itself, and any tap on the screen also restarts it.
+   - **Nothing is ever dialled and no voice is sent.** There are no `tel:` links, and the screens say it is a demo call.
 
 Not included on purpose: no smartwatch or wearable integrations, and no camera pill counting.
 
@@ -100,7 +105,7 @@ Open http://localhost:8000/frame.html and http://localhost:8000/family.html in t
 
 - **No accounts.** Anyone who knows a family code can see and post to it. Add Supabase Auth before using this with real families.
 - **Mockups:** the taxi, the saved card and the emergency calls are simulations for the demo, and the nearby activities are sample data.
-- **Notifications** only show while the family app is open. True background push needs a small server (Web Push and a Supabase Edge Function).
+- **Calls ring a phone** only while the family app is open, and there is no voice. **Notifications** only show while the family app is open. True background push needs a small server (Web Push and a Supabase Edge Function).
 - **Deleting:** family members can delete their own posts, and Grandma can delete her own photos in the frame's gallery.
 
 ## Files
@@ -111,10 +116,13 @@ frame.html             iPad frame: photos, bottom bar, settings
 frame-alerts.js        frame: the gentle reminder banner (one at a time, by priority)
 frame-care.js          frame: Today's Meds and medicine / meal / event reminders
 frame-nearby.js        frame: Nearby Activities map, activity reminders and the taxi mockup
-frame-emergency.js     frame: Emergency Call screen and the mock call
+frame-emergency.js     frame: Emergency Call screen, emergency-number mock calls, calls with the family
+frame-voice.js         frame: listens for the word "help"
+call-link.js           frame + family: keeps a pretend call in step on both sides (ring, accept, hang up)
 auto-update.js         frame + family: reload by itself when a new version is published
 family.html            family phone: Photos tab, emergency card, settings
 family-care.js         family phone: Meds & Reminders tab and test alerts
+family-call.js         family phone: Call tab and the full-screen call
 shared.js              data store (Supabase or local demo), realtime, prompt timing, camera, sounds
 config.js              ← Supabase URL and key, home location, emergency numbers
 supabase/schema.sql    posts table, photo storage and access rules
@@ -124,4 +132,4 @@ manifest-*.json        "Add to Home Screen" app settings
 icon.svg               app icon
 ```
 
-When you change a `.js` file, bump its `?v=` number everywhere it's imported. Right now: `shared.js?v=9`, `config.js?v=2`, the `frame-*.js` / `family-care.js` modules `?v=2`, and `auto-update.js?v=1`. That way phones and iPads never mix old and new files from the cache.
+When you change a `.js` file, bump its `?v=` number everywhere it's imported. Right now: `shared.js?v=10`, `config.js?v=2`, `frame-alerts/care/nearby/emergency.js` and `family-care.js` `?v=3`, and `frame-voice.js`, `family-call.js`, `call-link.js` and `auto-update.js` `?v=1`. That way phones and iPads never mix old and new files from the cache.
