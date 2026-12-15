@@ -14,6 +14,7 @@ Live demo: https://windywebuser.github.io/bulletin-board/
 
 1. **Daily photo feed.** Family members snap a photo or upload one from the gallery and add a short caption. The frame updates in real time and shows the latest photo with the sender's name, the time and a large caption. Grandma can share a moment back with **Share my moment**.
    - Every photo is in the frame's slideshow automatically, old and new (the last 200). To hide one, untick it in the gallery, or go to **Settings → Photos on the frame → Choose photos**.
+   - **Change photo every** (in the gallery) sets how long each photo stays: 10 s to 5 min, or don't change. New arrivals and **Show on frame now** follow the same time. The countdown starts once the photo has loaded, and the next photo is downloaded in advance.
 2. **Smart alerts and Today's Meds.**
    - In the family app's **Meds & Reminders** tab you add or edit medicines (name, dosage, time), meal times and upcoming events.
    - The frame shows gentle banners when a medicine, meal or event is due, and also for activities nearby. A banner offers buttons like **✓ I took it** and **Remind me later**.

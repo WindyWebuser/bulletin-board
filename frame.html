@@ -603,6 +603,7 @@
         <span class="row-label">Change photo every</span>
         <div class="seg" id="intervalSeg"></div>
       </div>
+      <p class="sub" id="intervalNote" hidden></p>
       <div class="row">
         <span class="row-label" id="pickCount"></span>
         <div class="seg">
@@ -1109,12 +1110,17 @@ const slideshowPhotos = () => allPhotos().filter(inSlideshow);
 const INTERVALS = [[10, "10 sec"], [15, "15 sec"], [30, "30 sec"], [60, "1 min"], [300, "5 min"], [0, "Don't change"]];
 let intervalSec = Number(getSetting("frame_interval", "15"));
 const intervalMs = () => (intervalSec > 0 ? intervalSec * 1000 : Infinity);
+// How long a photo stays: always the chosen interval, including new arrivals and
+// "Show now". With "Don't change", a new arrival keeps its NEW badge for a minute,
+// then simply stays on screen.
+const stayMs = (isNew) => (isNew && intervalMs() === Infinity ? 60 * 1000 : intervalMs());
 function setIntervalSec(s) {
   intervalSec = s;
   setSetting("frame_interval", String(s));
   rotNextAt = Date.now() + intervalMs();
-  if (forced && !forced.isNew) forced.until = Date.now() + intervalMs();
+  if (forced) forced.until = Date.now() + stayMs(forced.isNew);
   renderIntervalSeg();
+  updatePickCount();
 }
 function renderIntervalSeg() {
   const seg = $("intervalSeg");
@@ -1130,7 +1136,7 @@ function renderIntervalSeg() {
 
 /** Put a chosen photo on the frame right away. */
 function showNow(p) {
-  forced = { post: p, until: Date.now() + (intervalSec > 0 ? Math.max(intervalMs(), 15000) : Infinity), isNew: false };
+  forced = { post: p, until: Date.now() + stayMs(false), isNew: false };
   closePanels();
   tick();
 }
@@ -1150,7 +1156,13 @@ const nameOf = (p) => (p.role === "elder" ? "You" : p.author || "Family");
 function renderPhoto(p, isNew) {
   const img = $("photoMain");
   img.crossOrigin = "anonymous"; // lets us read colours for the gradient
-  img.onload = () => { applyRatio(); setTints(tintsFromImage(img)); };
+  img.onload = () => {
+    applyRatio(); setTints(tintsFromImage(img));
+    // Count the time from when the photo is actually on screen, so a big photo
+    // that takes a few seconds to download still gets its full time.
+    if (forced?.post.id === p.id) { if (Number.isFinite(forced.until)) forced.until = Date.now() + stayMs(forced.isNew); }
+    else if (shownId === p.id && Number.isFinite(rotNextAt)) rotNextAt = Date.now() + intervalMs();
+  };
   img.src = p.main_url;
   [img, $("photoBg")].forEach((el) => { el.classList.remove("swap-in"); void el.offsetWidth; el.classList.add("swap-in"); });
   $("photoBg").style.backgroundImage = `url("${p.main_url}")`;
@@ -1189,7 +1201,9 @@ function tick() {
     }
     if (photos.length) {
       if (now >= rotNextAt) { rotIndex = (rotIndex + 1) % photos.length; rotNextAt = now + intervalMs(); }
-      item = photos[((rotIndex % photos.length) + photos.length) % photos.length];
+      const at = ((rotIndex % photos.length) + photos.length) % photos.length;
+      item = photos[at];
+      preload(photos[(at + 1) % photos.length]);
     }
   }
   const key = item ? item.id + (isNew ? "*" : "") : "";
@@ -1203,6 +1217,14 @@ function tick() {
   if (tab !== "home" && Date.now() - lastTouch > 3 * 60 * 1000 && !sos?.inCall()) openTab("home");
   updateCorners();
   alerts?.render();
+}
+
+// Download the next photo in the background, so it appears the moment its turn comes.
+let preloaded = "";
+function preload(p) {
+  if (!p?.main_url || p.main_url === preloaded) return;
+  preloaded = p.main_url;
+  const im = new Image(); im.crossOrigin = "anonymous"; im.src = p.main_url;
 }
 
 function updatePromptButton() {
@@ -1227,6 +1249,9 @@ function updatePickCount() {
   const photos = allPhotos();
   const n = photos.filter(inSlideshow).length;
   $("pickCount").textContent = photos.length ? `${n} of ${photos.length} in the slideshow` : "No photos yet";
+  const note = $("intervalNote");
+  note.hidden = n >= 2 || !photos.length;
+  note.textContent = n === 1 ? "Only one photo is in the slideshow, so it stays on screen. Add more by ticking them below." : "No photos are in the slideshow. Tick some below.";
   $("setPhotoCount").textContent = !photos.length
     ? "Every photo your family shares will show here automatically."
     : n === photos.length
@@ -1467,7 +1492,7 @@ async function start() {
     if (posts.some((x) => x.id === p.id)) return;
     posts = [p, ...posts];
     if (p.kind === "photo" && p.role === "family" && !busy) {
-      forced = { post: p, until: Date.now() + 60000, isNew: true };
+      forced = { post: p, until: Date.now() + stayMs(true), isNew: true };
       chime();
     }
     if (!$("gallery").hidden) renderGallery();
