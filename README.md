@@ -1,30 +1,61 @@
-# Bulletin Board: BeReal for Elders (prototype)
+# BeNear: stay near the people you love (prototype)
 
-One web app with two views:
+BeNear is a calm photo frame for an elder: an iPad in landscape inside a wooden frame. It pairs with a simple app on family members' phones. Everything uses large, high-contrast text and big touch targets.
+
+Live demo: https://windywebuser.github.io/bulletin-board/
 
 | Page | Runs on | What it does |
 |---|---|---|
-| `frame.html` | iPad inside the wooden frame | A full-screen clock until a BeReal arrives, then the photo and the clock side by side (70/30 or 60/40 depending on the photo's orientation) over a gradient tinted from the photo. Corner buttons: **Gallery** (all photos by day, ✓ to choose what's in the slideshow, **Show on frame now**, and how long each photo stays: 10 s to 5 min, or don't change), **clock on/off**, and **Settings** (Light / Dark / Auto theme, six clock colours, name and family code). Has one big **Share my moment** button, which glows when the daily BeReal window opens; it takes a single front-camera photo after a 3-2-1 countdown. |
-| `family.html` | Family members' phones | Daily "⚡ Time to BeReal" window with a countdown. Takes a back photo plus a selfie and sends both to the frame. Shows a feed and a "Grandma checked in ✓" card. |
+| `frame.html` | iPad inside the wooden frame | A full-screen photo frame with a clock. A bottom bar has four big buttons: **Home (Photos)**, **Today's Meds**, **Nearby Activities** and **Emergency Call**. Gentle reminder banners slide in from the top. |
+| `family.html` | Family members' phones | Two tabs. **Photos** lets you take or upload a photo with a caption. **Meds & Reminders** lets you manage medicines, meals and events, and send test alerts to the frame. |
+| `index.html` | Any device, the first time | Choose whether this device is the **iPad frame** or the **Family app**. |
 
-Both directions work: family posts appear on the frame, and the elder's posts appear in the family feed.
+## The five features
+
+1. **Daily photo feed.** Family members snap a photo or upload one from the gallery and add a short caption. The frame updates in real time and shows the latest photo with the sender's name, the time and a large caption. Grandma can share a moment back with **Share my moment**.
+2. **Smart alerts and Today's Meds.**
+   - In the family app's **Meds & Reminders** tab you add or edit medicines (name, dosage, time), meal times and upcoming events.
+   - The frame shows gentle banners when a medicine, meal or event is due, and also for activities nearby. A banner offers buttons like **✓ I took it** and **Remind me later**.
+   - The **Today's Meds** tab lists today's medicines in large text, and Grandma ticks each one off. The family app shows "✓ Taken" right away.
+   - **Test an alert on the frame** in the family app sends a sample banner instantly, which is handy for demos.
+3. **Nearby activity map.**
+   - A Leaflet + OpenStreetMap map, centred on home, with a 3 km circle and clickable activity pins. Each pin shows the title, time, distance and description.
+   - **Home**, **Where I am** (GPS) and **Move circle** (tap the map or drag the 🏠) re-centre the circle.
+   - The activities are sample data generated around wherever the circle is, so the demo works anywhere.
+4. **Taxi booking (mockup).**
+   - **Go to Activity (Book Taxi)** opens a booking with pickup at Home and the activity as the drop-off, plus a fare estimate and the pre-linked saved card.
+   - One tap on **Confirm Ride** starts a simulated ride: "Driver arriving in 4 mins · Toyota Prius · Plate ABC-1234". The car moves on the map, then "Your driver is here!", the trip, and "You've arrived". The family is told when a ride is booked and when Grandma arrives.
+   - No real taxi is booked and nothing is charged.
+5. **Emergency call (safe mockup).**
+   - The red **Emergency Call** button shows big one-tap buttons for the local numbers (Thailand: 🚑 1669, 🚓 191, 🚒 199) and for family members.
+   - A tap plays a ringing tone, then shows "Connected" with a call timer.
+   - The family's phones show a red "Grandma pressed Emergency" card with **Answer** / **I'm on my way**, and the reply appears on Grandma's call screen.
+   - **Nothing is ever dialled.** There are no `tel:` links, and the screen says it is a demo call.
+
+Not included on purpose: no smartwatch or wearable integrations, and no camera pill counting.
 
 ## How it works
 
 ```
- Family phone ──photo──▶  Supabase  ──realtime──▶  iPad frame
- (family.html)  ◀──────  (database +  ◀──photo───  (frame.html)
-                          storage)
+ Family phone ──photos, schedule, test alerts──▶  Supabase  ──realtime──▶  iPad frame
+ (family.html) ◀──ticks, emergency, taxi status──  (database,  ◀───────────  (frame.html)
+                                                   storage,
+                                                   realtime)
 ```
 
-- **Front end:** plain HTML, CSS and JavaScript modules. No build step, so any static host works.
-- **Backend:** [Supabase](https://supabase.com) free tier. A `posts` table stores who posted and when, Storage holds the photos, and Realtime pushes new posts to every device instantly.
-- **Daily prompt:** each family gets one random time per day between 10:00 and 19:00. Every device computes the same time from the family code and date, so no server-side scheduler is needed. Anyone can also press **Send BeReal prompt now** in the family app settings, which is handy for demos.
-- **Camera:** the browser camera API (`getUserMedia`). It takes the back camera photo, flips to the front camera, and takes the selfie.
+- **Front end:** plain HTML, CSS and JavaScript modules. There is no build step, so any static host works (this one uses GitHub Pages).
+- **Backend:** [Supabase](https://supabase.com) free tier.
+  - `posts` table: who posted which photo, and when.
+  - `schedule_items` table: medicines, meals and events.
+  - `med_checks` table: which medicine was ticked off on which day.
+  - Storage holds the photos.
+  - Realtime pushes changes to every device instantly. Realtime **broadcast** carries the live messages that are not stored: test alerts, emergency calls and taxi status.
+- **Map:** Leaflet 1.9.4 and OpenStreetMap tiles, loaded only when the Nearby tab is first opened.
+- **Daily prompt:** each family gets one random "share a moment" time per day between 10:00 and 19:00. Every device computes the same time from the family code and the date, so no server-side scheduler is needed.
 
 ## 1. Try it right now (local demo mode, no setup)
 
-With `config.js` empty, the app runs in **demo mode**: data is stored in this browser only, and tabs on the same computer sync with each other.
+If you empty the two Supabase values in `config.js`, the app runs in **demo mode**. Data is then stored in this browser only, and tabs on the same computer sync with each other.
 
 ```bash
 cd "/Users/wind/Documents/PTK PJ1/bulletin-board" && python3 -m http.server 8000
@@ -32,43 +63,60 @@ cd "/Users/wind/Documents/PTK PJ1/bulletin-board" && python3 -m http.server 8000
 
 Open http://localhost:8000/frame.html and http://localhost:8000/family.html in two windows side by side, and use the same family code in both.
 
-## 2. Real multi-device version (Supabase, about 10 minutes)
+## 2. Real multi-device version (Supabase)
 
 1. Create a free project at supabase.com.
 2. Go to **SQL Editor**, paste the contents of `supabase/schema.sql`, and click **Run**.
-   - Already set up before deleting was added? Also run `supabase/add-delete.sql` once, which lets the apps delete posts and their photo files.
-3. Go to **Project Settings → API** and copy the **Project URL** and the **anon public** key into `config.js`.
-4. Deploy the folder over **https** (the camera only works on https or localhost):
-   - **Netlify Drop** is the easiest: go to app.netlify.com/drop and drag the `bulletin-board` folder in, and you get a URL right away.
-   - Alternatives: Vercel, GitHub Pages, or Cloudflare Pages.
+3. Then paste `supabase/add-benear.sql` and click **Run**. This creates the medicine, meal and event tables. It also adds the delete permissions, so you don't need `add-delete.sql` separately. It is safe to run more than once.
+   - Until this step is done, photos, test alerts, emergency calls and taxi rides still work. Today's Meds and the Meds & Reminders tab show "one-time setup needed" instead.
+4. Go to **Project Settings → API** and copy the **Project URL** and the **anon / publishable** key into `config.js`.
+5. Deploy the folder over **https**, because the camera and GPS only work on https or localhost. Options: GitHub Pages (used here), Netlify Drop, Vercel or Cloudflare Pages.
+
+### Settings in `config.js`
+
+| Setting | What it is |
+|---|---|
+| `HOME_LOCATION` | Where the map is centred and where the taxi picks up. The default is near Chulalongkorn University, Bangkok; change it to your own campus or the elder's home. |
+| `ACTIVITY_RADIUS_KM` | Size of the circle on the map (3 km). |
+| `EMERGENCY_NUMBERS` | The buttons on the Emergency screen (demo only, never dialled). |
+| `SAVED_CARD` | The pre-linked card shown on the taxi booking (display only). |
+| `PROMPT_START_HOUR`, `PROMPT_END_HOUR`, `PROMPT_WINDOW_MIN` | When the daily photo prompt can happen and how long it lasts. |
 
 ## 3. Set up the devices
 
 - **Family phones:** open `https://<your-site>/family.html` and enter your name and the family code. In Settings, tap **Copy frame link**.
-- **iPad:** open the frame link in Safari, then **Share → Add to Home Screen**, and launch it from the home screen to get full screen. Tap once to start, which enables the sound and keeps the screen awake.
+- **iPad:** open the frame link in Safari, then **Share → Add to Home Screen**, and launch it from the home screen to get full screen. Tap once to start, which turns on the sound and keeps the screen awake.
   - Turn on **Settings → Accessibility → Guided Access** to lock the iPad to the frame app.
   - Set **Settings → Display & Brightness → Auto-Lock → Never**.
-  - To change the frame's name or family code, tap the small ⚙︎ button in the top-right corner.
-- **Start over on any device:** open Settings and tap **Reset this device** (under "Start over"). It forgets that device's name, family code and preferences and goes back to the first page, where you choose **iPad frame** or **Family app** again. Photos in the cloud are not touched. If you picked the wrong one, the first setup screen also has a "Choose a different device" link.
+  - The frame's settings (⚙︎, top-right on Home) hold the theme, clock colour, name, family code, and **Nearby activity reminders** On/Off.
+  - After 3 minutes without a touch, the frame goes back to Home (Photos) by itself, except during a call.
+- **Start over on any device:** open Settings and tap **Reset this device** (under "Start over"). This takes you back to the first page to choose **iPad frame** or **Family app** again. Photos and schedules in the cloud are not touched.
 
 ## Prototype limits (by design, for now)
 
-- **Deleting:** family members can delete their own posts in the family app, and Grandma can delete her own photos in the frame's gallery. This removes the database row and the photo files in Storage, so it frees space. The apps only offer Delete on your own posts, but without accounts the database can't check who you are.
 - **No accounts.** Anyone who knows a family code can see and post to it. Add Supabase Auth before using this with real families.
-- **Notifications** only show while the family app is open. On iPhone, the page has to be added to the Home Screen and the user has to tap "Turn on notifications". True background push needs a small server (Web Push and a Supabase Edge Function). That's a good next step.
-- **Not built yet:** gentle reminders (medicine, water), bulletin or community posts, more decoration themes, and wake-on-motion. The frame's rotation (clock, then photos) is where those screens would slot in later.
+- **Mockups:** the taxi, the saved card and the emergency calls are simulations for the demo, and the nearby activities are sample data.
+- **Notifications** only show while the family app is open. True background push needs a small server (Web Push and a Supabase Edge Function).
+- **Deleting:** family members can delete their own posts, and Grandma can delete her own photos in the frame's gallery.
 
 ## Files
 
 ```
-index.html          landing page (choose frame / family)
-frame.html          iPad frame view
-family.html         family phone view
-shared.js           data store (Supabase or local demo), prompt timing, camera, helpers
-                    (when you change it, bump the ?v= number where frame.html and
-                    family.html import it, so phones don't mix old and new files)
-config.js           ← your Supabase URL and key go here
-supabase/schema.sql database, storage bucket and access rules
-manifest-*.json     "Add to Home Screen" app settings
-icon.svg            app icon
+index.html             first page (choose iPad frame / family app)
+frame.html             iPad frame: photos, bottom bar, settings
+frame-alerts.js        frame: the gentle reminder banner (one at a time, by priority)
+frame-care.js          frame: Today's Meds and medicine / meal / event reminders
+frame-nearby.js        frame: Nearby Activities map, activity reminders and the taxi mockup
+frame-emergency.js     frame: Emergency Call screen and the mock call
+family.html            family phone: Photos tab, emergency card, settings
+family-care.js         family phone: Meds & Reminders tab and test alerts
+shared.js              data store (Supabase or local demo), realtime, prompt timing, camera, sounds
+config.js              ← Supabase URL and key, home location, emergency numbers
+supabase/schema.sql    posts table, photo storage and access rules
+supabase/add-benear.sql  medicine / meal / event tables, plus delete permissions
+supabase/add-delete.sql  (older) delete permissions only; already included in add-benear.sql
+manifest-*.json        "Add to Home Screen" app settings
+icon.svg               app icon
 ```
+
+When you change a `.js` file, bump its `?v=` number where it's imported (`shared.js?v=8`, the `frame-*.js` / `family-care.js` modules are `?v=1`). That way phones and iPads never mix old and new files from the cache.

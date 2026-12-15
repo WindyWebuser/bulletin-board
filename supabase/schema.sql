@@ -1,4 +1,5 @@
--- Bulletin Board prototype schema. Paste into Supabase → SQL Editor → Run.
+-- BeNear prototype schema (photos). Paste into Supabase → SQL Editor → Run.
+-- Then also run add-benear.sql for medicines, meals, events and check-offs.
 -- PROTOTYPE SECURITY: anyone with the anon key can read/insert posts.
 -- The "family code" acts as a shared room name. Fine for a class demo,
 -- add real sign-in (Supabase Auth) before using with real families.

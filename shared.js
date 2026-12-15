@@ -1,7 +1,9 @@
-// Shared code for the frame (iPad) and family (phone) views.
+// BeNear: shared code for the frame (iPad) and family (phone) views.
 // - Data store: Supabase when configured, otherwise a local demo store.
-// - Daily prompt timing (same random time on every device).
-// - Dual camera capture (back camera, then selfie), BeReal style.
+//   Photos (posts), the care schedule (medicines, meals, events), today's
+//   medicine check-offs, and live messages (test alerts, emergency, taxi).
+// - Daily photo prompt timing (same random time on every device).
+// - Dual camera capture (back camera, then selfie).
 
 import {
   SUPABASE_URL, SUPABASE_ANON_KEY,
@@ -66,8 +68,24 @@ function createLocalStore(code) {
   const delListeners = new Set();
   const notify = (post) => listeners.forEach((fn) => fn(post));
   const notifyDeleted = (id) => delListeners.forEach((fn) => fn(id));
-  channel?.addEventListener("message", (e) => (e.data?.deletedId ? notifyDeleted(e.data.deletedId) : notify(e.data)));
+
+  // Care schedule + medicine check-offs + live messages (demo versions)
+  const SCHED = "bb_demo_sched_" + code, CHECKS = "bb_demo_checks_" + code;
+  const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k) || "[]"); } catch { return []; } };
+  const writeJSON = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+  const schedListeners = new Set(), liveListeners = new Set();
+  const notifySched = (info) => schedListeners.forEach((fn) => fn(info));
+  const notifyLive = (event, data) => liveListeners.forEach((fn) => fn(event, data));
+
+  channel?.addEventListener("message", (e) => {
+    const d = e.data || {};
+    if (d.deletedId) notifyDeleted(d.deletedId);
+    else if (d.sched) notifySched(d.sched);
+    else if (d.live) notifyLive(d.live.event, d.live.data);
+    else notify(d);
+  });
   window.addEventListener("storage", (e) => { if (e.key === KEY) notify(null); });
+  const schedChanged = (info) => { channel?.postMessage({ sched: info }); notifySched(info); };
 
   return {
     mode: "demo",
@@ -93,7 +111,52 @@ function createLocalStore(code) {
     },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     onDelete(fn) { delListeners.add(fn); return () => delListeners.delete(fn); },
+
+    async listSchedule() { return readJSON(SCHED).sort(byTime); },
+    async saveScheduleItem(item) {
+      const all = readJSON(SCHED);
+      const row = { ...cleanItem(item), id: item.id || uid(), family_code: code, updated_at: new Date().toISOString() };
+      const i = all.findIndex((x) => x.id === row.id);
+      if (i >= 0) all[i] = { ...all[i], ...row }; else all.push({ ...row, created_at: row.updated_at });
+      writeJSON(SCHED, all);
+      schedChanged({ table: "schedule_items", type: i >= 0 ? "UPDATE" : "INSERT", row });
+      return row;
+    },
+    async deleteScheduleItem(id) {
+      writeJSON(SCHED, readJSON(SCHED).filter((x) => x.id !== id));
+      writeJSON(CHECKS, readJSON(CHECKS).filter((x) => x.item_id !== id));
+      schedChanged({ table: "schedule_items", type: "DELETE", row: { id } });
+    },
+    async listChecks(day) { return readJSON(CHECKS).filter((x) => x.day === day); },
+    async setChecked(itemId, day, on, by = "") {
+      const rest = readJSON(CHECKS).filter((x) => !(x.item_id === itemId && x.day === day));
+      const row = { item_id: itemId, day, taken_by: by, taken_at: new Date().toISOString() };
+      writeJSON(CHECKS, on ? [...rest, row] : rest);
+      schedChanged({ table: "med_checks", type: on ? "INSERT" : "DELETE", row });
+    },
+    onScheduleChange(fn) { schedListeners.add(fn); return () => schedListeners.delete(fn); },
+
+    async send(event, data = {}) { channel?.postMessage({ live: { event, data } }); },
+    onLive(fn) { liveListeners.add(fn); return () => liveListeners.delete(fn); },
   };
+}
+
+// ── care schedule helpers (both stores) ──
+// Item: { id, kind: "med" | "meal" | "event", title, detail, at_time: "HH:MM",
+//         on_date: "YYYY-MM-DD" (events only), created_by }
+const byTime = (a, b) => (a.on_date || "").localeCompare(b.on_date || "") || a.at_time.localeCompare(b.at_time);
+function cleanItem(item) {
+  return {
+    kind: item.kind, title: String(item.title || "").trim(), detail: String(item.detail || "").trim(),
+    at_time: item.at_time, on_date: item.kind === "event" ? item.on_date || null : null, created_by: item.created_by || null,
+  };
+}
+// The care tables come from supabase/add-benear.sql. Until it has been run,
+// Supabase answers "table not found"; turn that into one clear error.
+function setupError(error) {
+  const msg = `${error?.code || ""} ${error?.message || ""}`;
+  if (/PGRST205|42P01|schema cache|does not exist/i.test(msg)) return Object.assign(new Error("SETUP_NEEDED"), { cause: error });
+  return error;
 }
 
 async function createSupabaseStore(code) {
@@ -118,6 +181,29 @@ async function createSupabaseStore(code) {
     .on("postgres_changes",
       { event: "DELETE", schema: "public", table: "posts" },
       (payload) => { if (payload.old?.id) notifyDeleted(payload.old.id); })
+    .subscribe();
+
+  // Care schedule + medicine check-offs (tables from supabase/add-benear.sql).
+  // A separate channel, so if those tables don't exist yet, photo updates
+  // above still work.
+  const schedListeners = new Set();
+  const notifySched = (info) => schedListeners.forEach((fn) => fn(info));
+  const onRow = (table, type) => (payload) => notifySched({ table, type, row: type === "DELETE" ? payload.old : payload.new });
+  const mine = `family_code=eq.${code}`;
+  sb.channel("care-" + code)
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "schedule_items", filter: mine }, onRow("schedule_items", "INSERT"))
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "schedule_items", filter: mine }, onRow("schedule_items", "UPDATE"))
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "schedule_items" }, onRow("schedule_items", "DELETE"))
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "med_checks", filter: mine }, onRow("med_checks", "INSERT"))
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "med_checks", filter: mine }, onRow("med_checks", "UPDATE"))
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "med_checks" }, onRow("med_checks", "DELETE"))
+    .subscribe();
+
+  // Live messages between devices (test alerts, emergency, taxi): Realtime
+  // broadcast, which needs no database table.
+  const liveListeners = new Set();
+  const live = sb.channel("live-" + code, { config: { broadcast: { self: false, ack: true } } })
+    .on("broadcast", { event: "live" }, ({ payload }) => liveListeners.forEach((fn) => fn(payload?.event, payload?.data || {})))
     .subscribe();
 
   async function upload(blob, name) {
@@ -165,6 +251,46 @@ async function createSupabaseStore(code) {
     },
     subscribe(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     onDelete(fn) { delListeners.add(fn); return () => delListeners.delete(fn); },
+
+    async listSchedule() {
+      const { data, error } = await sb.from("schedule_items").select("*").eq("family_code", code);
+      if (error) throw setupError(error);
+      return data.sort(byTime);
+    },
+    async saveScheduleItem(item) {
+      const row = { ...cleanItem(item), family_code: code, updated_at: new Date().toISOString() };
+      const q = item.id ? sb.from("schedule_items").update(row).eq("id", item.id) : sb.from("schedule_items").insert(row);
+      const { data, error } = await q.select().single();
+      if (error) throw setupError(error);
+      notifySched({ table: "schedule_items", type: item.id ? "UPDATE" : "INSERT", row: data });
+      return data;
+    },
+    async deleteScheduleItem(id) {
+      const { data, error } = await sb.from("schedule_items").delete().eq("id", id).select("id");
+      if (error) throw setupError(error);
+      if (!data?.length) throw new Error("DELETE_NOT_ALLOWED");
+      notifySched({ table: "schedule_items", type: "DELETE", row: { id } });
+    },
+    async listChecks(day) {
+      const { data, error } = await sb.from("med_checks").select("item_id, day, taken_by, taken_at").eq("family_code", code).eq("day", day);
+      if (error) throw setupError(error);
+      return data;
+    },
+    async setChecked(itemId, day, on, by = "") {
+      const row = { family_code: code, item_id: itemId, day, taken_by: by, taken_at: new Date().toISOString() };
+      const { error } = on
+        ? await sb.from("med_checks").upsert(row, { onConflict: "item_id,day" })
+        : await sb.from("med_checks").delete().eq("item_id", itemId).eq("day", day);
+      if (error) throw setupError(error);
+      notifySched({ table: "med_checks", type: on ? "INSERT" : "DELETE", row });
+    },
+    onScheduleChange(fn) { schedListeners.add(fn); return () => schedListeners.delete(fn); },
+
+    async send(event, data = {}) {
+      const r = await live.send({ type: "broadcast", event: "live", payload: { event, data } });
+      if (r !== "ok") throw new Error("SEND_FAILED: " + r);
+    },
+    onLive(fn) { liveListeners.add(fn); return () => liveListeners.delete(fn); },
   };
 }
 
@@ -193,7 +319,7 @@ export function scheduledPromptTime(code, d = new Date()) {
 
 /**
  * Most recent prompt that has already fired today: either the scheduled one
- * or a manual "BeReal now" prompt someone sent from the family app.
+ * or a manual "BeNear now" prompt someone sent from the family app.
  * Returns { at: Date, active: boolean, endsAt: Date } or null.
  */
 export function currentPrompt(code, posts, now = new Date()) {
@@ -365,6 +491,15 @@ export function blobToDataURL(blob, maxSide) {
 export function formatTime(d) {
   return new Date(d).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
 }
+/** "HH:MM" today (or on a given "YYYY-MM-DD") as a Date. */
+export function atTime(hhmm, ymd = null) {
+  const d = ymd ? new Date(ymd + "T00:00:00") : new Date();
+  const [h, m] = String(hhmm || "0:0").split(":").map(Number);
+  d.setHours(h || 0, m || 0, 0, 0);
+  return d;
+}
+/** "14:30" → "2:30 PM" */
+export const formatHHMM = (hhmm) => formatTime(atTime(hhmm));
 
 export function timeAgo(iso) {
   const s = Math.round((Date.now() - new Date(iso)) / 1000);
@@ -375,23 +510,25 @@ export function timeAgo(iso) {
 }
 
 let audioCtx;
-/** A soft two-note chime. Needs one user tap on the page first (browser rule). */
-export function chime() {
+/** Soft sine tones: [[frequency, startDelaySec, lengthSec], ...]. Needs one tap on the page first (browser rule). */
+export function playTones(notes, volume = 0.18) {
   try {
     audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
     const now = audioCtx.currentTime;
-    [[659.25, 0], [880, 0.28]].forEach(([freq, delay]) => {
+    notes.forEach(([freq, delay, len = 1.4]) => {
       const o = audioCtx.createOscillator();
       const g = audioCtx.createGain();
       o.type = "sine"; o.frequency.value = freq;
       g.gain.setValueAtTime(0, now + delay);
-      g.gain.linearRampToValueAtTime(0.18, now + delay + 0.04);
-      g.gain.exponentialRampToValueAtTime(0.0001, now + delay + 1.4);
+      g.gain.linearRampToValueAtTime(volume, now + delay + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + delay + len);
       o.connect(g).connect(audioCtx.destination);
-      o.start(now + delay); o.stop(now + delay + 1.5);
+      o.start(now + delay); o.stop(now + delay + len + 0.1);
     });
   } catch {}
 }
+/** A soft two-note chime. */
+export function chime() { playTones([[659.25, 0], [880, 0.28]]); }
 export function unlockAudio() {
   try { audioCtx ??= new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); } catch {}
 }
