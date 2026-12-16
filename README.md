@@ -132,4 +132,4 @@ manifest-*.json        "Add to Home Screen" app settings
 icon.svg               app icon
 ```
 
-When you change a `.js` file, bump its `?v=` number everywhere it's imported. Right now: `shared.js?v=10`, `config.js?v=2`, `frame-alerts/care/nearby/emergency.js` and `family-care.js` `?v=3`, and `frame-voice.js`, `family-call.js`, `call-link.js` and `auto-update.js` `?v=1`. That way phones and iPads never mix old and new files from the cache.
+When you change a `.js` file, bump its `?v=` number everywhere it's imported. Right now: `shared.js?v=10`, `config.js?v=2`, `frame-alerts/care/emergency.js` and `family-care.js` `?v=3`, `frame-nearby.js?v=4`, and `frame-voice.js`, `family-call.js`, `call-link.js` and `auto-update.js` `?v=1`. That way phones and iPads never mix old and new files from the cache.

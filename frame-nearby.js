@@ -415,7 +415,7 @@ export function initNearby({ store, getElderName, openTab }) {
     const prog = h("div", "ride-steps");
     steps.forEach((s, i) => prog.append(h("span", i <= at ? "on" : "", s)));
     side.append(prog);
-    if (stage === "here") { const b = h("button", "go-btn", "I'm in the car"); b.onclick = startTrip; side.append(b); }
+    if (stage === "here") { const b = h("button", "go-btn", "I'm going to the car"); b.onclick = startTrip; side.append(b); }
     if (stage === "arrived") { const b = h("button", "go-btn", "Done"); b.onclick = () => endRide(); side.append(b); }
     if (stage === "finding" || stage === "coming" || stage === "here") {
       const c = h("button", "plain-btn", "Cancel ride"); c.onclick = () => endRide({ cancelled: true }); side.append(c);
